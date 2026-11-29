@@ -83,7 +83,7 @@ const educationFeatures: MediaFeature[] = [
   {
     source: 'Organising co-chairperson · 2026',
     title: 'PASM 2026 — Plastic Aesthetic Surgery Meeting',
-    description: 'The official PASM 2026 committee page lists Dr Jeremy Sun as an organising co-chairperson. In its 10 November preview, MedTech Spectrum quoted him on the partnership for surgical education.',
+    description: 'Dr Jeremy Sun was an organising co-chairperson for PASM 2026. The 18–19 November pre-congress programme at Singapore General Hospital included a workshop with IFAAS on open and endoscopic approaches to brow, face and neck lifting. MedTech Spectrum quoted him on the surgical education partnership in its 10 November preview.',
     href: 'https://www.pasm.sg/committee',
     label: 'View official committee listing'
   },
