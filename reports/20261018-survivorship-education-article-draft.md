@@ -22,11 +22,9 @@ This is not a question of blaming patients for forgetting, or assuming that the 
 
 ## Why the way we assess matters
 
-A CGH study by Jun Xian Hing and colleagues considered patient reporting, arm measurements and clinical assessment. Its findings illustrate why the definition and method of assessment matter when describing lymphoedema.
+In a Changi General Hospital study by Jun Xian Hing and colleagues, the estimate of how common lymphoedema was after breast cancer treatment varied depending on whether researchers looked at patient-reported symptoms, arm measurements or clinical assessment. To me, that variation makes the case for clearer, more consistent criteria for diagnosing lymphoedema. With shared criteria, we can compare findings across clinics and studies more reliably.
 
-Those approaches should not be treated as interchangeable. A report of symptoms is not, by itself, the same as a confirmed clinical diagnosis. Equally, a discussion should leave room for a patient to describe changes that concern them.
-
-The study provides context for thinking about surveillance. It does not establish that a particular screening programme prevents lymphoedema or that every person needs the same assessment.
+In my practice, I use indocyanine green (ICG) lymphography as part of the assessment. It lets me see how lymph drains through vessels near the skin. In some patients, the scan shows abnormal drainage before a change can be measured around the arm. What patients notice and report remains an important part of the assessment.
 
 ## Bringing questions to follow-up
 
@@ -60,6 +58,8 @@ The communication sources below were inspected for issue #7's source map on 31 O
 These sources support general communication principles, not a BCRL-specific education outcome, a screening interval or a service supplied by Dr Sun's clinic. Their U.S.-specific legal, contact and recording provisions are not incorporated. They do not validate the adapted quotation/personal account or the clinical assessment interpretation; the existing publication gates below still apply.
 
 Assessment reference: Hing JX et al., *Defining breast cancer-related lymphedema (BCRL) prevalence and risk factors: A pragmatic approach to lymphedema surveillance*, Annals Singapore,28February2024. https://annals.edu.sg/defining-breast-cancer-related-lymphedema-bcrl-prevalence-and-risk-factors-a-pragmatic-approach-to-lymphedema-surveillance/
+
+ICG reference: Liu M et al., [Using Indocyanine Green Lymphography to Screen Breast Cancer Patients at High Risk for Lymphedema](https://pubmed.ncbi.nlm.nih.gov/35454031/), *Diagnostics*, 2022. Supports the observation that ICG can show altered superficial lymphatic drainage before an arm-circumference change is detected in some patients. Dr Sun's use of ICG is based on his clinical input.
 
 ## Publication gate
 
