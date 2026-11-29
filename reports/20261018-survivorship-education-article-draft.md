@@ -1,6 +1,6 @@
 # Why lymphoedema education needs revisiting after breast cancer
 
-**Editorial draft for Dr Jeremy Sun — not published or clinically signed off.** Proposed home: Lymphedasia. This adapts Dr Sun’s text supplied in this conversation and reported published on LinkedIn17October2026. It is not a verified transcription of the inaccessible LinkedIn URL. No new patient account, screening schedule, treatment recommendation or numerical benefit is supplied.
+**Editorial draft for Dr Jeremy Sun. Clinical wording approved 29 November 2026. Website publication pending.** Proposed home: Lymphedasia. This adapts Dr Sun’s text supplied in this conversation and reported published on LinkedIn17October2026. It is not a verified transcription of the inaccessible LinkedIn URL. No new patient account, screening schedule, treatment recommendation or numerical benefit is supplied.
 
 ---
 
@@ -63,7 +63,7 @@ ICG reference: Liu M et al., [Using Indocyanine Green Lymphography to Screen Bre
 
 ## Publication gate
 
-- Dr Sun confirms this adaptation and the clinical interpretation; this repository draft is not a public reviewed article.
+- Personal-voice passages and the revised diagnostic interpretation were approved by Dr Sun on 29 November 2026. Complete the WordPress release checks before publishing.
 - Resolve the source’s internally differing combined percentages before inserting exact figures. Do not substitute cumulative incidence, lifetime risk, an ALND-plus-radiotherapy subgroup risk, or programme outcomes.
 - Do not add current CGH programme eligibility, visit intervals, device schedule, uptake, results, institutional endorsement or unpublished data without original confirmation and any applicable institutional clearance.
 - Verify any proposed peer-support destination separately; this draft intentionally does not reuse an unresolved short link.
