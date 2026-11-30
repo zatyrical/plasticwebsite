@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description: procedurePagePresentation['rib-rhinoplasty-singapore'].description,
   alternates: { canonical: '/rib-rhinoplasty-singapore' },
   openGraph: {
-    title: article.title,
+    title: procedurePagePresentation['rib-rhinoplasty-singapore'].title,
     description: procedurePagePresentation['rib-rhinoplasty-singapore'].description,
     url: '/rib-rhinoplasty-singapore',
     type: 'article',
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: article.title,
+    title: procedurePagePresentation['rib-rhinoplasty-singapore'].title,
     description: procedurePagePresentation['rib-rhinoplasty-singapore'].description,
     images: [heroImage.src]
   },
