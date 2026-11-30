@@ -1,7 +1,7 @@
 export const procedurePagePresentation: Record<string, { heading: string; title: string; description: string }> = {
   "rib-rhinoplasty-singapore": {
     "heading": "Rib Rhinoplasty in Singapore",
-    "title": "Rhinoplasty Singapore | Rib Cartilage & Asian Nose Surgery",
+    "title": "Rib Cartilage Rhinoplasty Singapore | Revision & Recovery",
     "description": "Rhinoplasty Singapore guide: rib cartilage and Asian nose surgery, suitability, alternatives, donor-site scars, recovery, risks and consultation with Dr Jeremy Sun."
   },
   "asian-rhinoplasty-singapore": {
