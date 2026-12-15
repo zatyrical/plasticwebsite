@@ -59,7 +59,7 @@ test('analytics exception is contained', () => {
   assert.doesNotThrow(() => tracker({ location, gtag: () => { throw new Error('mock analytics unavailable'); } })(true, { accepted: true }));
 });
 
-async function submit({ responseOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
+async function submit({ pendingEdit, responseOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
   const states = [[], [], []];
   const events = [];
   const requests = [];
@@ -75,7 +75,8 @@ async function submit({ responseOk = true, accepted = true, invalidJson = false,
   };
   const element = (type, props) => ({ type, props });
   class MockFormData {
-    constructor(form) { this.fields = form.fields; }
+    constructor(form) { this.fields = { ...form.fields }; }
+    get(name) { return this.fields[name] ?? null; }
     entries() { return Object.entries(this.fields)[Symbol.iterator](); }
   }
   const form = {
@@ -100,7 +101,9 @@ async function submit({ responseOk = true, accepted = true, invalidJson = false,
     throw new Error(`Unexpected module: ${name}`);
   }).default;
   const rendered = component({});
-  await rendered.props.onSubmit({ preventDefault: () => {}, currentTarget: form });
+  const pending = rendered.props.onSubmit({ preventDefault: () => {}, currentTarget: form });
+  if (pendingEdit) Object.assign(form.fields, pendingEdit);
+  await pending;
   return { states, events, requests, resets, botResets, formProps: rendered.props };
 }
 
@@ -126,6 +129,26 @@ test('actual component retains the accepted receipt when analytics throws', asyn
   assert.equal(result.resets, 1);
   assert.equal(result.requests.length, 1);
   assert.equal(result.botResets, 1);
+});
+
+test('receipt preserves unsent edits without changing the submitted enquiry or sending again', async () => {
+  const edits = { name: 'Corrected', email: 'new@invalid.test', phone: '123', enquiryType: 'Aesthetic surgery', message: 'Later edit' };
+  for (const [field, value] of Object.entries(edits)) {
+    const result = await submit({ pendingEdit: { [field]: value } });
+    assert.equal(result.requests.length, 1);
+    assert.notEqual(JSON.parse(result.requests[0].options.body)[field], value);
+    assert.equal(result.resets, 0, field);
+    assert.equal(result.states[0].at(-1), 'sent');
+    assert.match(result.states[1].at(-1), /changes you made while sending were not sent/i);
+    assert.equal(result.events.length, 1);
+    assert.equal(result.botResets, 1);
+  }
+});
+
+test('a changed hidden field alone does not keep the submitted details on screen', async () => {
+  const result = await submit({ pendingEdit: { pageUrl: 'https://example.invalid/' } });
+  assert.equal(result.resets, 1);
+  assert.match(result.states[1].at(-1), /Your enquiry has been received/);
 });
 
 test('clinic payload retains enquiry category while analytics excludes it', async () => {

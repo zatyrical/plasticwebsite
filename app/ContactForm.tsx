@@ -47,9 +47,16 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       }
 
       if (response.ok) {
-        form.reset();
+        // Only the original snapshot was sent. Ignore changes to hidden fields.
+        const current = new FormData(form);
+        const edited = ['name', 'email', 'phone', 'enquiryType', 'message'].some(
+          field => current.get(field) !== formData.get(field)
+        );
+        if (!edited) form.reset();
         setStatus('sent');
-        setMessage('Thank you. Your enquiry has been received. The clinic team will respond through the contact details provided.');
+        setMessage(edited
+          ? 'Your original enquiry was received. Changes you made while sending were not sent. Please contact the clinic to update your details.'
+          : 'Thank you. Your enquiry has been received. The clinic team will respond through the contact details provided.');
         trackAcceptedEnquiry(response.ok, data);
         return;
       }
