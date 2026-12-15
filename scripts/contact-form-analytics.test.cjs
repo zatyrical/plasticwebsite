@@ -194,6 +194,22 @@ test('delivery and network failures retain fields and emit no lead', async () =>
   }
 });
 
+test('unreadable failure keeps edits and cautions before another submission', async () => {
+  for (const options of [
+    { invalidJson: true }, { missingAcknowledgement: true },
+    ...['   ', { message: 'Unavailable' }, ['Unavailable'], 'x'.repeat(401)].map(errorMessage => ({ errorMessage }))
+  ]) {
+    const result = await submit({ responseOk: false, pendingEdit: { message: 'Edited' }, ...options });
+    assert.equal(result.states[0].at(-1), 'error');
+    assert.match(result.states[1].at(-1), /could not confirm that your enquiry was sent/);
+    assert.match(result.states[1].at(-1), /contact the clinic before submitting again/);
+    assert.equal(result.resets, 0);
+    assert.equal(result.botResets, 1);
+    assert.equal(result.requests.length, 1);
+    assert.equal(result.events.length, 0);
+  }
+});
+
 test('provider uncertainty receipt reaches the actual form without reset, lead or retry', async () => {
   const errorMessage = 'We could not confirm that your enquiry was sent. Please contact the clinic before submitting again.';
   const result = await submit({ responseOk: false, accepted: false, errorMessage });

@@ -31,6 +31,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
     setStatus('sending');
     setMessage('Please wait while we send your enquiry.');
 
+    const unconfirmed = 'We could not confirm that your enquiry was sent. Your details are still here. Please contact the clinic before submitting again.';
     try {
       const response = await fetch('/api/contact', {
         method: 'POST',
@@ -42,7 +43,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
 
       if (response.ok && typeof data?.accepted !== 'boolean') {
         setStatus('error');
-        setMessage('We could not confirm that your enquiry was sent. Your details are still here. Please contact the clinic before submitting again.');
+        setMessage(unconfirmed);
         return;
       }
 
@@ -62,7 +63,9 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       }
 
       setStatus('error');
-      setMessage(data?.error || 'Sorry, the enquiry could not be sent. Please try again later.');
+      // A missing or unreadable response does not rule out delivery.
+      const detail = typeof data?.error === 'string' ? data.error.trim() : '';
+      setMessage(detail && detail.length <= 400 ? detail : unconfirmed);
     } catch {
       setStatus('error');
       setMessage('We could not confirm that your enquiry was sent. Your details are still here. Please check your connection or contact Astrid using the WhatsApp link below.');
