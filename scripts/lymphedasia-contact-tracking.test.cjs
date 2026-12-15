@@ -19,7 +19,7 @@ function setup(fetchResponse, overrides = {}) {
   const document = { readyState: 'complete', getElementById: id => id === 'la-contact-form' ? form : status };
   const context = vm.createContext({ window, document, FormData: window.FormData, URL, Event });
   vm.runInContext(source, context);
-  return { form, button, status, events, requests, handlers, context, submit: () => handlers.submit({ preventDefault() {} }) };
+  return { form, button, status, events, requests, handlers, context, payload, submit: () => handlers.submit({ preventDefault() {} }) };
 }
 test('counts exactly one accepted enquiry, with fixed parameters and no submitted personal data', async () => {
   const s = setup({ ok: true, json: async () => ({ ok: true, accepted: true }) });
@@ -156,4 +156,36 @@ test('unknown, oversized or provider errors retain the existing cautious contact
     assert.equal(s.button.disabled, false);
     assert.equal(s.events.length, 0);
   }
+});
+
+test('a late receipt preserves edits made after submission and identifies them as unsent', async () => {
+  const edits = { name: 'Changed', email: 'updated@example.test', phone: '123', enquiryType: 'Other', message: 'Later edit' };
+  for (const [field, value] of Object.entries(edits)) {
+    let resolve;
+    const waiting = new Promise(r => { resolve = r; });
+    const s = setup(() => waiting, { payload: { phone: '', enquiryType: 'Consultation' } });
+    const pending = s.submit();
+    s.payload[field] = value;
+    resolve({ ok: true, json: async () => ({ ok: true, accepted: true }) });
+    await pending;
+    assert.notEqual(JSON.parse(s.requests[0].options.body)[field], value);
+    assert.equal(s.form.resets, 0, field);
+    assert.match(s.status.textContent, /changes you made while sending were not sent/i);
+    assert.equal(s.status.className, 'la-form-status sent');
+    assert.equal(s.button.disabled, true);
+    assert.equal(s.form.botResets, 1);
+    await s.submit();
+    assert.equal(s.requests.length, 1);
+    assert.equal(s.events.length, 1);
+    assert.equal(JSON.stringify(s.events).includes(value), false);
+  }
+});
+
+test('a changed hidden value alone still clears the submitted enquiry', async () => {
+  const s = setup({ ok: true, json: async () => ({ ok: true, accepted: true }) });
+  const pending = s.submit();
+  s.payload.pageUrl = 'https://example.invalid/';
+  await pending;
+  assert.equal(s.form.resets, 1);
+  assert.match(s.status.textContent, /Your enquiry has been received/);
 });

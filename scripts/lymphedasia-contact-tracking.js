@@ -53,8 +53,17 @@
           return;
         }
         sent = true;
-        form.reset();
-        show('Thank you. Your enquiry has been received. The clinic team will respond through the contact details provided.', 'sent');
+        // Compare only editable fields. Hidden values can change during delivery.
+        var current = Object.fromEntries(new FormData(form).entries());
+        var edited = ['name', 'email', 'phone', 'enquiryType', 'message'].some(function (field) {
+          return current[field] !== payload[field];
+        });
+        if (edited) {
+          show('Your original enquiry was received. Changes you made while sending were not sent. Please contact Astrid using the links below to update your details.', 'sent');
+        } else {
+          form.reset();
+          show('Thank you. Your enquiry has been received. The clinic team will respond through the contact details provided.', 'sent');
+        }
         if (result.accepted === true) track('generate_lead', 'lymphedasia_contact_form');
       } catch (_) {
         show('We could not confirm that your enquiry was sent. Your details are still here. Please contact Astrid using the links below before submitting again.', 'error');
