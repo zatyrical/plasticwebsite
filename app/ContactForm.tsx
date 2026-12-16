@@ -69,9 +69,19 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       }
 
       setStatus('error');
-      // A missing or unreadable response does not rule out delivery.
-      const detail = typeof data?.error === 'string' ? data.error.trim() : '';
-      setMessage(detail && detail.length <= 400 ? detail : unconfirmed);
+      // A gateway failure may follow delivery. Don't pass through arbitrary retry advice.
+      const detail = typeof data?.error === 'string' && Object.keys(data).length === 1
+        ? data.error.trim() : '';
+      const validationError = [400, 403, 413, 422, 429].includes(response.status);
+      const knownReceipt =
+        (response.status === 409 && detail === 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.') ||
+        (response.status === 502 && detail === 'We could not confirm that your enquiry was sent. Please contact the clinic before submitting again.') ||
+        (response.status === 503 && [
+          'The enquiry form is not configured yet. Please try again later.',
+          'The security check is temporarily unavailable. Please contact the clinic directly.',
+          'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.'
+        ].includes(detail));
+      setMessage(detail && detail.length <= 400 && (validationError || knownReceipt) ? detail : unconfirmed);
     } catch {
       setStatus('error');
       setMessage(unconfirmed);
