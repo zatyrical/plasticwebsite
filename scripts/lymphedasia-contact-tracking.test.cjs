@@ -202,3 +202,34 @@ test('a changed hidden value alone still clears the submitted enquiry', async ()
   assert.equal(s.form.resets, 1);
   assert.match(s.status.textContent, /Your enquiry has been received/);
 });
+
+test('explicit pre-delivery failure tells the visitor that nothing was sent', async () => {
+  const error = 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.';
+  const s = setup({ ok: false, status: 503, json: async () => ({ error }) });
+  await s.submit();
+  assert.match(s.status.textContent, /No enquiry was sent/);
+  assert.match(s.status.textContent, /Your details are still here/);
+  assert.match(s.status.textContent, /Astrid/);
+  assert.equal(s.status.className, 'la-form-status error');
+  assert.equal(s.form.resets, 0);
+  assert.equal(s.form.botResets, 1);
+  assert.equal(s.button.disabled, false);
+  assert.equal(s.events.length, 0);
+  assert.equal(s.requests.length, 1);
+});
+
+test('a different status, ambiguous text or conflicting receipt cannot certify non-delivery', async () => {
+  const error = 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.';
+  for (const [status, body] of [
+    [502, { error }], [503, { error: error + ' Try again.' }],
+    [503, { error, accepted: true }], [503, { error, ok: true }]
+  ]) {
+    const s = setup({ ok: false, status, json: async () => body });
+    await s.submit();
+    assert.match(s.status.textContent, /contact Astrid .* before submitting again/);
+    assert.doesNotMatch(s.status.textContent, /No enquiry was sent/);
+    assert.equal(s.form.resets, 0);
+    assert.equal(s.events.length, 0);
+    assert.equal(s.requests.length, 1);
+  }
+});
