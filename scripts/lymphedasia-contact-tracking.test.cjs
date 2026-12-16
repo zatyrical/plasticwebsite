@@ -233,3 +233,21 @@ test('a different status, ambiguous text or conflicting receipt cannot certify n
     assert.equal(s.requests.length, 1);
   }
 });
+
+for (const [code, body] of [
+  [200, { ok: true, accepted: true, error: 'Delivery failed.' }],
+  [200, { ok: true, accepted: false, error: 'Please submit again.' }],
+  [422, { error: 'Please submit again.', accepted: true }],
+  [400, { error: 'Please submit again.', ok: true }]
+]) test('mixed ' + code + ' reply with ' + JSON.stringify(body) + ' never claims receipt or asks for a retry', async () => {
+  const s = setup({ ok: code === 200, status: code, json: async () => body });
+  await s.submit();
+  assert.equal(s.events.length, 0);
+  assert.equal(s.form.resets, 0);
+  assert.equal(s.requests.length, 1);
+  assert.equal(s.form.botResets, 1);
+  assert.equal(s.button.disabled, false);
+  assert.equal(s.status.className, 'la-form-status error');
+  assert.match(s.status.textContent, /contact Astrid .* before submitting again/);
+  assert.doesNotMatch(s.status.textContent, /Please submit again|has been received/);
+});

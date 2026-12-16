@@ -47,18 +47,21 @@
           body: JSON.stringify(payload)
         });
         var result = await response.json().catch(function () { return null; });
+        // An error and an acknowledgement together cannot establish delivery either way.
+        var errorOnly = result && typeof result.error === 'string' && Object.keys(result).length === 1;
         // Only this exact error-only response confirms non-delivery. Other 5xx replies are uncertain.
-        if (!response.ok && response.status === 503 && result && Object.keys(result).length === 1 &&
+        if (!response.ok && response.status === 503 && errorOnly &&
             result.error === 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.') {
           show('The security check could not be verified. No enquiry was sent. Your details are still here. Please try a fresh check or contact Astrid using the links below.', 'error');
           return;
         }
         if (!response.ok && [400, 403, 409, 413, 422, 429].indexOf(response.status) !== -1 &&
-            result && typeof result.error === 'string' && result.error.trim() && 400 >= result.error.length) {
+            errorOnly && result.error.trim() && 400 >= result.error.length) {
           show(result.error.trim() + ' Your details are still here. You can also contact Astrid using the links below.', 'error');
           return;
         }
-        if (!response.ok || !result || result.ok !== true || typeof result.accepted !== 'boolean') {
+        if (!response.ok || !result || result.ok !== true || typeof result.accepted !== 'boolean' ||
+            Object.prototype.hasOwnProperty.call(result, 'error')) {
           show('We could not confirm that your enquiry was sent. Your details are still here. Please contact Astrid using the links below before submitting again.', 'error');
           return;
         }
