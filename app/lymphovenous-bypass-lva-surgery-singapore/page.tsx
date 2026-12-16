@@ -352,7 +352,7 @@ export default function LvaSurgeryPage() {
 
             <h2 id="recovery">Recovery and compression after LVA</h2>
             <p>
-              Recovery after LVA is usually shorter than after larger lymphatic or reconstructive operations. Many patients can mobilise early, although the exact plan depends on the limb treated, number of incisions, anaesthetic plan and surgeon’s advice.
+              <a href="https://lymphedasia.com/lva-surgery-recovery-singapore/">Recovery after LVA</a> is usually shorter than after larger lymphatic or reconstructive operations. Many patients can mobilise early, although the exact plan depends on the limb treated, number of incisions, anaesthetic plan and surgeon’s advice.
             </p>
             <p>
               Patients may need wound care for small incisions, short-term activity modification, guidance on when to restart or adjust compression, follow-up appointments to monitor symptoms and limb changes, ongoing lymphedema therapy where appropriate, and continued skin care and infection prevention.
