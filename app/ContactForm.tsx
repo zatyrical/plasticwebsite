@@ -41,7 +41,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
 
       const data = await response.json().catch(() => null);
 
-      if (response.ok && typeof data?.accepted !== 'boolean') {
+      if (response.ok && (data?.ok !== true || typeof data.accepted !== 'boolean')) {
         setStatus('error');
         setMessage(unconfirmed);
         return;
@@ -68,7 +68,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       setMessage(detail && detail.length <= 400 ? detail : unconfirmed);
     } catch {
       setStatus('error');
-      setMessage('We could not confirm that your enquiry was sent. Your details are still here. Please check your connection or contact Astrid using the WhatsApp link below.');
+      setMessage(unconfirmed);
     } finally {
       // Siteverify tokens are single use, including when email delivery fails.
       form.dispatchEvent(new Event('enquiry-bot-reset'));

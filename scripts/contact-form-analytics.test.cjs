@@ -59,7 +59,7 @@ test('analytics exception is contained', () => {
   assert.doesNotThrow(() => tracker({ location, gtag: () => { throw new Error('mock analytics unavailable'); } })(true, { accepted: true }));
 });
 
-async function submit({ pendingEdit, responseOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
+async function submit({ pendingEdit, responseOk = true, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
   const states = [[], [], []];
   const events = [];
   const requests = [];
@@ -91,7 +91,11 @@ async function submit({ pendingEdit, responseOk = true, accepted = true, invalid
     fetch: async (url, options) => {
       requests.push({ url, options });
       if (networkError) throw new Error('mock network unavailable');
-      return { ok: responseOk, json: async () => { if (invalidJson) throw new Error('mock invalid JSON'); return missingAcknowledgement ? {} : { accepted, error: errorMessage }; } };
+      return { ok: responseOk, json: async () => {
+        if (invalidJson) throw new Error('mock invalid JSON');
+        if (missingAcknowledgement) return {};
+        return responseOk ? { ok: acknowledgementOk, accepted } : { error: errorMessage };
+      } };
     }
   }, (name) => {
     if (name === 'react') return fakeReact;
@@ -182,6 +186,21 @@ test('unknown successful-response acknowledgement retains fields without receipt
     assert.equal(result.resets, 0);
     assert.equal(result.botResets, 1);
     assert.equal(result.requests.length, 1);
+  }
+});
+
+test('conflicting acknowledgements and connection loss do not confirm receipt or encourage resending', async () => {
+  for (const options of [
+    { acknowledgementOk: false }, { acknowledgementOk: 'true' }, { acknowledgementOk: null },
+    { acknowledgementOk: false, accepted: false }, { networkError: true }
+  ]) {
+    const result = await submit(options);
+    assert.equal(result.states[0].at(-1), 'error');
+    assert.match(result.states[1].at(-1), /contact the clinic before submitting again/);
+    assert.equal(result.resets, 0);
+    assert.equal(result.events.length, 0);
+    assert.equal(result.requests.length, 1);
+    assert.equal(result.botResets, 1);
   }
 });
 
