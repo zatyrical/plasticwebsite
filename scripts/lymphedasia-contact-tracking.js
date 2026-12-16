@@ -3,7 +3,11 @@
   'use strict';
   function initialise() {
     var form = document.getElementById('la-contact-form');
-    if (!form || form.dataset.enquiryTracking === 'ready' || !window.fetch || !window.FormData) return;
+    if (!form || form.dataset.enquiryTracking === 'ready') return;
+    // Keep native POST if the enhanced handler cannot validate or build the request.
+    if (typeof window.fetch !== 'function' || typeof window.FormData !== 'function' ||
+        typeof window.FormData.prototype.entries !== 'function' || typeof Object.fromEntries !== 'function' ||
+        typeof form.reportValidity !== 'function') return;
     var button = form.querySelector('button[type="submit"]');
     var status = document.getElementById('la-form-status');
     if (!button || !status) return;

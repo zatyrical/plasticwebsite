@@ -10,7 +10,7 @@ function setup(fetchResponse, overrides = {}) {
   const payload = { name: 'Mock person', email: 'mock@example.test', message: 'Mock enquiry', website: '', ...overrides.payload };
   const form = { dataset: {}, action: 'https://www.drjeremysun.com/api/contact', resets: 0,
     botResets: 0, dispatchEvent(event) { if (event.type === 'enquiry-bot-reset') this.botResets++; },
-    querySelector: () => button, reportValidity: () => true, contains: () => true,
+    querySelector: () => button, reportValidity: overrides.noReportValidity ? undefined : () => true, contains: () => true,
     reset() { this.resets++; }, addEventListener(name, callback) { handlers[name] = callback; } };
   const window = { location: { origin: 'https://lymphedasia.com', pathname: '/contact/', href: 'https://lymphedasia.com/contact/?private=ignored' },
     fetch: async (url, options) => { requests.push({ url, options }); return typeof fetchResponse === 'function' ? fetchResponse() : fetchResponse; },
@@ -18,6 +18,7 @@ function setup(fetchResponse, overrides = {}) {
     gtag: (...args) => events.push(args), ...overrides.window };
   const document = { readyState: 'complete', getElementById: id => id === 'la-contact-form' ? form : status };
   const context = vm.createContext({ window, document, FormData: window.FormData, URL, Event });
+  if (overrides.noFromEntries) vm.runInContext('Object.fromEntries = undefined', context);
   vm.runInContext(source, context);
   return { form, button, status, events, requests, handlers, context, payload, submit: () => handlers.submit({ preventDefault() {} }) };
 }
@@ -59,6 +60,18 @@ test('honeypot does not submit or count', async () => {
 test('unsupported fetch preserves native HTML form submission', () => {
   const s = setup(null, { window: { fetch: undefined } }); assert.equal(s.handlers.submit, undefined);
 });
+for (const [feature, overrides] of [
+  ['Object.fromEntries', { noFromEntries: true }],
+  ['FormData.entries', { window: { FormData: class {} } }],
+  ['reportValidity', { noReportValidity: true }]
+]) {
+  test('missing ' + feature + ' leaves native submission available', () => {
+    const s = setup(null, overrides);
+    assert.equal(s.handlers.submit, undefined);
+    assert.equal(s.button.disabled, false);
+    assert.equal(s.form.dataset.enquiryTracking, undefined);
+  });
+}
 test('duplicate script does not attach another listener', async () => {
   const s = setup({ ok: true, json: async () => ({ ok: true, accepted: true }) }); const handler = s.handlers.submit;
   vm.runInContext(source, s.context); assert.equal(s.handlers.submit, handler);
