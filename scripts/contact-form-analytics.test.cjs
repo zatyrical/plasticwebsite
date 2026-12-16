@@ -59,7 +59,7 @@ test('analytics exception is contained', () => {
   assert.doesNotThrow(() => tracker({ location, gtag: () => { throw new Error('mock analytics unavailable'); } })(true, { accepted: true }));
 });
 
-async function submit({ hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, errorFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
+async function submit({ hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
   const states = [[], [], []];
   const events = [];
   const requests = [];
@@ -100,7 +100,7 @@ async function submit({ hydrate = false, missingApi, pendingEdit, responseOk = t
       return { ok: responseOk, status: responseStatus, json: async () => {
         if (invalidJson) throw new Error('mock invalid JSON');
         if (missingAcknowledgement) return {};
-        return responseOk ? { ok: acknowledgementOk, accepted } : { error: errorMessage, ...errorFields };
+        return responseOk ? { ok: acknowledgementOk, accepted, ...extraFields } : { error: errorMessage, ...extraFields };
       } };
     },
     ...missingGlobals
@@ -228,7 +228,9 @@ test('unknown successful-response acknowledgement retains fields without receipt
 test('conflicting acknowledgements and connection loss do not confirm receipt or encourage resending', async () => {
   for (const options of [
     { acknowledgementOk: false }, { acknowledgementOk: 'true' }, { acknowledgementOk: null },
-    { acknowledgementOk: false, accepted: false }, { networkError: true }
+    { acknowledgementOk: false, accepted: false }, { networkError: true },
+    { extraFields: { error: 'Delivery failed.' } },
+    { accepted: false, extraFields: { error: 'Please submit again.' }, pendingEdit: { message: 'Edited' } }
   ]) {
     const result = await submit(options);
     assert.equal(result.states[0].at(-1), 'error');
@@ -266,11 +268,11 @@ test('unreadable failure keeps edits and cautions before another submission', as
 });
 
 test('ambiguous failures never invite a duplicate submission even with a short error', async () => {
-  for (const [responseStatus, errorMessage, errorFields] of [
+  for (const [responseStatus, errorMessage, extraFields] of [
     [500, 'Retry now.'], [502, 'Please send again.'], [503, 'Service unavailable. Please retry.'],
     [409, 'Try again.'], [422, 'Please submit again.', { accepted: true }], [400, 'Retry.', { ok: true }]
   ]) {
-    const result = await submit({ responseOk: false, responseStatus, errorMessage, errorFields, pendingEdit: { message: 'Edited' } });
+    const result = await submit({ responseOk: false, responseStatus, errorMessage, extraFields, pendingEdit: { message: 'Edited' } });
     assert.match(result.states[1].at(-1), /contact the clinic before submitting again/);
     assert.equal(result.states[0].at(-1), 'error');
     assert.equal(result.requests.length, 1);

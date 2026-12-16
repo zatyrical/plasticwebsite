@@ -47,7 +47,9 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
 
       const data = await response.json().catch(() => null);
 
-      if (response.ok && (data?.ok !== true || typeof data.accepted !== 'boolean')) {
+      // An error alongside an acknowledgement leaves delivery uncertain, even on HTTP 200.
+      if (response.ok && (data?.ok !== true || typeof data.accepted !== 'boolean' ||
+          Object.prototype.hasOwnProperty.call(data, 'error'))) {
         setStatus('error');
         setMessage(unconfirmed);
         return;
