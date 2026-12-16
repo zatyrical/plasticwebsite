@@ -59,7 +59,7 @@ test('analytics exception is contained', () => {
   assert.doesNotThrow(() => tracker({ location, gtag: () => { throw new Error('mock analytics unavailable'); } })(true, { accepted: true }));
 });
 
-async function submit({ pendingEdit, responseOk = true, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
+async function submit({ missingApi, pendingEdit, responseOk = true, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
   const states = [[], [], []];
   const events = [];
   const requests = [];
@@ -79,11 +79,16 @@ async function submit({ pendingEdit, responseOk = true, acknowledgementOk = true
     get(name) { return this.fields[name] ?? null; }
     entries() { return Object.entries(this.fields)[Symbol.iterator](); }
   }
+  if (missingApi === 'entries' || missingApi === 'get') delete MockFormData.prototype[missingApi];
   const form = {
     dispatchEvent: (event) => { if (event.type === 'enquiry-bot-reset') botResets++; },
     fields: { name: 'Synthetic test', email: 'example@invalid.test', message: 'Mock only', enquiryType: 'Lymphedema / LVA surgery', website: '' },
     reset: () => { resets++; }
   };
+  const missingGlobals = {};
+  if (missingApi === 'fetch') missingGlobals.fetch = undefined;
+  if (missingApi === 'FormData') missingGlobals.FormData = undefined;
+  if (missingApi === 'fromEntries') missingGlobals.Object = Object.assign(Object.create(Object), { fromEntries: undefined });
   const component = loadModule('app/ContactForm.tsx', {
     window: browser,
     FormData: MockFormData,
@@ -96,7 +101,8 @@ async function submit({ pendingEdit, responseOk = true, acknowledgementOk = true
         if (missingAcknowledgement) return {};
         return responseOk ? { ok: acknowledgementOk, accepted } : { error: errorMessage };
       } };
-    }
+    },
+    ...missingGlobals
   }, (name) => {
     if (name === 'react') return fakeReact;
     if (name === 'react/jsx-runtime') return { jsx: element, jsxs: element };
@@ -105,14 +111,16 @@ async function submit({ pendingEdit, responseOk = true, acknowledgementOk = true
     throw new Error(`Unexpected module: ${name}`);
   }).default;
   const rendered = component({});
-  const pending = rendered.props.onSubmit({ preventDefault: () => {}, currentTarget: form });
+  let prevented = false;
+  const pending = rendered.props.onSubmit({ preventDefault: () => { prevented = true; }, currentTarget: form });
   if (pendingEdit) Object.assign(form.fields, pendingEdit);
   await pending;
-  return { states, events, requests, resets, botResets, formProps: rendered.props };
+  return { states, events, requests, resets, botResets, prevented, formProps: rendered.props };
 }
 
 test('actual form has a native POST fallback with fixed private-data-free receipt URLs', async () => {
-  const { formProps } = await submit();
+  const { formProps, prevented } = await submit();
+  assert.equal(prevented, true);
   assert.equal(formProps.method, 'post');
   assert.equal(formProps.action, '/api/contact');
   const hidden = formProps.children.filter(node => node?.type === 'input' && node.props.type === 'hidden');
@@ -125,6 +133,18 @@ test('actual form has a native POST fallback with fixed private-data-free receip
     assert.equal(url.hash, '');
   }
 });
+
+for (const missingApi of ['fetch', 'FormData', 'entries', 'get', 'fromEntries']) {
+  test('native POST stays available without ' + missingApi, async () => {
+    const result = await submit({ missingApi });
+    assert.equal(result.prevented, false);
+    assert.equal(result.requests.length, 0);
+    assert.equal(result.events.length, 0);
+    assert.equal(result.resets, 0);
+    assert.equal(result.botResets, 0);
+    assert.deepEqual(result.states, [[], [], []]);
+  });
+}
 
 test('actual component retains the accepted receipt when analytics throws', async () => {
   const result = await submit({ analyticsThrows: true });

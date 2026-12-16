@@ -24,6 +24,11 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
   }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    // Leave native POST in control unless we can both send and handle the receipt.
+    if (typeof fetch !== 'function' || typeof FormData !== 'function' ||
+        typeof FormData.prototype.entries !== 'function' || typeof FormData.prototype.get !== 'function' ||
+        typeof Object.fromEntries !== 'function') return;
+
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
