@@ -20,7 +20,8 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
   const [pageUrl, setPageUrl] = useState('');
 
   useEffect(() => {
-    setPageUrl(window.location.href);
+    // Identify the source page without copying query parameters or fragments into the clinic email.
+    setPageUrl(`${window.location.origin}${window.location.pathname}`);
   }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {

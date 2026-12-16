@@ -59,7 +59,7 @@ test('analytics exception is contained', () => {
   assert.doesNotThrow(() => tracker({ location, gtag: () => { throw new Error('mock analytics unavailable'); } })(true, { accepted: true }));
 });
 
-async function submit({ missingApi, pendingEdit, responseOk = true, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
+async function submit({ hydrate = false, missingApi, pendingEdit, responseOk = true, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
   const states = [[], [], []];
   const events = [];
   const requests = [];
@@ -68,10 +68,11 @@ async function submit({ missingApi, pendingEdit, responseOk = true, acknowledgem
   let hook = 0;
   const browser = { location, gtag: (...args) => { if (analyticsThrows) throw new Error('mock analytics unavailable'); events.push(args); } };
   const analytics = loadModule('app/contactAnalytics.ts', { window: browser });
+  const effects = [];
   const fakeReact = {
-    useEffect: () => {},
+    useEffect: (effect) => effects.push(effect),
     useId: () => 'enquiry-message-test',
-    useState: (initial) => { const index = hook++; return [initial, (value) => states[index].push(value)]; }
+    useState: (initial) => { const index = hook++; return [states[index].at(-1) ?? initial, (value) => states[index].push(value)]; }
   };
   const element = (type, props) => ({ type, props });
   class MockFormData {
@@ -110,13 +111,28 @@ async function submit({ missingApi, pendingEdit, responseOk = true, acknowledgem
     if (name === './EnquiryBotCheck') return { __esModule: true, default: 'mock-bot-check' };
     throw new Error(`Unexpected module: ${name}`);
   }).default;
-  const rendered = component({});
+  let rendered = component({});
+  if (hydrate) {
+    for (const effect of effects) effect();
+    hook = 0;
+    rendered = component({});
+    const source = rendered.props.children.find(node => node?.props?.name === 'pageUrl');
+    form.fields.pageUrl = source.props.value;
+  }
   let prevented = false;
   const pending = rendered.props.onSubmit({ preventDefault: () => { prevented = true; }, currentTarget: form });
   if (pendingEdit) Object.assign(form.fields, pendingEdit);
   await pending;
   return { states, events, requests, resets, botResets, prevented, formProps: rendered.props };
 }
+
+test('hydrated source keeps the procedure path without passing query or fragment to the clinic', async () => {
+  const { requests, formProps } = await submit({ hydrate: true });
+  const source = formProps.children.find(node => node?.props?.name === 'pageUrl');
+  const expected = location.origin + location.pathname;
+  assert.equal(source.props.value, expected);
+  assert.equal(JSON.parse(requests[0].options.body).pageUrl, expected);
+});
 
 test('actual form has a native POST fallback with fixed private-data-free receipt URLs', async () => {
   const { formProps, prevented } = await submit();
