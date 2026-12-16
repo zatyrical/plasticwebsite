@@ -657,7 +657,7 @@ export const procedureArticles: Record<string, ProcedureArticle> = {
       {
         id: 'revision-fillers',
         heading: 'Revision rhinoplasty and previous fillers',
-        paragraphs: ['Revision rhinoplasty can be more complex because previous surgery, implants, grafts, scar tissue or filler can alter normal planes and blood supply. The limits of safe change may be different from a first-time operation.', 'Patients who have had nose fillers should disclose the product used, timing and any complications. Filler history can affect surgical planning, even if the filler is no longer obvious on the surface.']
+        paragraphs: ['Revision rhinoplasty can be more complex because previous surgery, implants, grafts, scar tissue or filler can alter normal planes and blood supply. The limits of safe change may be different from a first-time operation.', 'If you have had nose surgery before, start with what concerns you now: the shape of your nose, your breathing or both. Tell the surgeon what you know about any implant or cartilage graft. If you are unsure, ask: “What information about my earlier operation would help you assess this?”', 'Patients who have had nose fillers should disclose the product used, timing and any complications. Filler history can affect surgical planning, even if the filler is no longer obvious on the surface.']
       },
       {
         id: 'cost-quotation',
