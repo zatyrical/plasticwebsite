@@ -76,7 +76,8 @@ export default function ReconstructiveSurgeryPage() {
               <li><a href="/lymphedema-surgery-singapore">Lymphedema surgery & supermicrosurgical LVA</a></li>
               <li><a href="/breast-reconstruction-singapore">Breast reconstruction</a></li>
               <li><a href="/ftm-top-surgery-singapore">Selected chest reconstruction & FTM top surgery</a></li>
-              <li><a href="/scar-reconstruction-singapore">Scar & laceration reconstruction</a></li>
+              <li><a href="/trauma-lacerations-singapore">Trauma and laceration repair</a></li>
+              <li><a href="/scar-reconstruction-singapore">Scar reconstruction</a></li>
             </ul>
           </aside>
         </div>
