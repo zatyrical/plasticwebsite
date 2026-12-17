@@ -59,7 +59,7 @@ test('analytics exception is contained', () => {
   assert.doesNotThrow(() => tracker({ location, gtag: () => { throw new Error('mock analytics unavailable'); } })(true, { accepted: true }));
 });
 
-async function submit({ slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
+async function submit({ initialFields, slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
   const states = [[], [], []];
   const events = [];
   const requests = [];
@@ -93,9 +93,11 @@ async function submit({ slowPhase, hydrate = false, missingApi, pendingEdit, res
     entries() { return Object.entries(this.fields)[Symbol.iterator](); }
   }
   if (missingApi === 'entries' || missingApi === 'get') delete MockFormData.prototype[missingApi];
+  const focused = [];
   const form = {
+    querySelector: selector => ({ focus: () => focused.push(selector) }),
     dispatchEvent: (event) => { if (event.type === 'enquiry-bot-reset') botResets++; },
-    fields: { name: 'Synthetic test', email: 'example@invalid.test', message: 'Mock only', enquiryType: 'Lymphedema / LVA surgery', website: '' },
+    fields: { name: 'Synthetic test', email: 'example@invalid.test', message: 'Mock only', enquiryType: 'Lymphedema / LVA surgery', website: '', ...initialFields },
     reset: () => { resets++; }
   };
   const missingGlobals = {};
@@ -138,8 +140,32 @@ async function submit({ slowPhase, hydrate = false, missingApi, pendingEdit, res
   if (pendingEdit) Object.assign(form.fields, pendingEdit);
   await pending;
   assert.equal(timers.size, 0);
-  return { states, events, requests, resets, botResets, prevented, formProps: rendered.props };
+  return { focused, states, events, requests, resets, botResets, prevented, formProps: rendered.props };
 }
+
+for (const [field, value] of [['name', '   '], ['message', '\n \t\n']]) {
+  test('a blank ' + field + ' is corrected before sending or refreshing the security check', async () => {
+    const result = await submit({ initialFields: { [field]: value } });
+    assert.equal(result.prevented, true);
+    assert.equal(result.requests.length, 0);
+    assert.equal(result.botResets, 0);
+    assert.equal(result.resets, 0);
+    assert.equal(result.events.length, 0);
+    assert.deepEqual(result.states[0], ['error']);
+    assert.ok(result.states[1].at(-1).includes(field));
+    assert.deepEqual(result.focused, ['[name="' + field + '"]']);
+  });
+}
+
+test('a padded name and multiline message are checked without rewriting them', async () => {
+  const initialFields = { name: '  Example  ', message: '\n  Line one\nLine two  ' };
+  const result = await submit({ initialFields });
+  assert.equal(result.requests.length, 1);
+  const body = JSON.parse(result.requests[0].options.body);
+  assert.equal(body.name, initialFields.name);
+  assert.equal(body.message, initialFields.message);
+  assert.equal(result.states[0].at(-1), 'sent');
+});
 
 test('hydrated source keeps the procedure path without passing query or fragment to the clinic', async () => {
   const { requests, formProps } = await submit({ hydrate: true });

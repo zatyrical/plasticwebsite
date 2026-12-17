@@ -34,6 +34,16 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
     const form = event.currentTarget;
     const formData = new FormData(form);
 
+    // Native required accepts whitespace, but the clinic endpoint trims both fields.
+    for (const field of ['name', 'message']) {
+      if (!String(formData.get(field) ?? '').trim()) {
+        setStatus('error');
+        setMessage(field === 'name' ? 'Please enter your name.' : 'Please enter your enquiry message.');
+        form.querySelector<HTMLElement>(`[name="${field}"]`)?.focus();
+        return;
+      }
+    }
+
     setStatus('sending');
     setMessage('Please wait while we send your enquiry.');
 
