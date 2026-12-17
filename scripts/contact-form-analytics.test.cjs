@@ -59,14 +59,26 @@ test('analytics exception is contained', () => {
   assert.doesNotThrow(() => tracker({ location, gtag: () => { throw new Error('mock analytics unavailable'); } })(true, { accepted: true }));
 });
 
-async function submit({ hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
+async function submit({ slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
   const states = [[], [], []];
   const events = [];
   const requests = [];
   let resets = 0;
   let botResets = 0;
   let hook = 0;
-  const browser = { location, gtag: (...args) => { if (analyticsThrows) throw new Error('mock analytics unavailable'); events.push(args); } };
+  const timers = new Map();
+  function advanceWait(phase) {
+    if (slowPhase !== phase) return;
+    for (const [fn, ms] of timers) {
+      assert.equal(ms, 30000);
+      timers.delete(fn);
+      fn();
+    }
+  }
+  const browser = {
+    setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
+    clearTimeout(fn) { timers.delete(fn); },
+    location, gtag: (...args) => { if (analyticsThrows) throw new Error('mock analytics unavailable'); events.push(args); } };
   const analytics = loadModule('app/contactAnalytics.ts', { window: browser });
   const effects = [];
   const fakeReact = {
@@ -96,8 +108,10 @@ async function submit({ hydrate = false, missingApi, pendingEdit, responseOk = t
     Event,
     fetch: async (url, options) => {
       requests.push({ url, options });
+      advanceWait('headers');
       if (networkError) throw new Error('mock network unavailable');
       return { ok: responseOk, status: responseStatus, json: async () => {
+        advanceWait('body');
         if (invalidJson) throw new Error('mock invalid JSON');
         if (missingAcknowledgement) return {};
         return responseOk ? { ok: acknowledgementOk, accepted, ...extraFields } : { error: errorMessage, ...extraFields };
@@ -123,6 +137,7 @@ async function submit({ hydrate = false, missingApi, pendingEdit, responseOk = t
   const pending = rendered.props.onSubmit({ preventDefault: () => { prevented = true; }, currentTarget: form });
   if (pendingEdit) Object.assign(form.fields, pendingEdit);
   await pending;
+  assert.equal(timers.size, 0);
   return { states, events, requests, resets, botResets, prevented, formProps: rendered.props };
 }
 
@@ -342,4 +357,20 @@ test('unconfirmed receipt cautions before resubmission; unknown route cannot cla
   assert.match(text, /contact the clinic before submitting again/);
   assert.doesNotMatch(text, /accepted by the enquiry service|Thank you for your enquiry/);
   await assert.rejects(receipt.default({ params: Promise.resolve({ status: 'unknown' }) }), /mock 404/);
+});
+
+test('slow confirmation gives a contact option and leaves the original request in control', async () => {
+  for (const slowPhase of ['headers', 'body']) {
+    const lateError = slowPhase === 'headers';
+    const result = await submit({ slowPhase, networkError: lateError, pendingEdit: { message: 'Edited while waiting' } });
+    assert.equal(result.requests.length, 1);
+    assert.equal(result.resets, 0);
+    assert.equal(result.botResets, 1);
+    assert.deepEqual(result.states[0], ['sending', lateError ? 'error' : 'sent']);
+    const messages = result.states[1];
+    assert.match(messages[0], /Please wait/);
+    assert.match(messages[1], /still waiting.*do not send.*contact Astrid/i);
+    assert.match(messages[2], lateError ? /could not confirm/ : /original enquiry was received.*were not sent/);
+    assert.equal(result.events.length, lateError ? 0 : 1);
+  }
 });

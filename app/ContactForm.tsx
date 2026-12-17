@@ -37,6 +37,10 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
     setStatus('sending');
     setMessage('Please wait while we send your enquiry.');
 
+    // A slow connection is not a delivery failure. Keep waiting for the original receipt.
+    const waitNotice = window.setTimeout(() => {
+      setMessage('We are still waiting for confirmation. Please do not send the form again. You can contact Astrid using the links below to check whether your enquiry arrived.');
+    }, 30000);
     const unconfirmed = 'We could not confirm that your enquiry was sent. Your details are still here. Please contact the clinic before submitting again.';
     try {
       const response = await fetch('/api/contact', {
@@ -88,6 +92,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       setStatus('error');
       setMessage(unconfirmed);
     } finally {
+      window.clearTimeout(waitNotice);
       // Siteverify tokens are single use, including when email delivery fails.
       form.dispatchEvent(new Event('enquiry-bot-reset'));
     }
