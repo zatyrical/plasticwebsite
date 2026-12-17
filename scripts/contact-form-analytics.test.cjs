@@ -175,6 +175,23 @@ test('hydrated source keeps the procedure path without passing query or fragment
   assert.equal(JSON.parse(requests[0].options.body).pageUrl, expected);
 });
 
+test('native email constraint catches a missing domain suffix even without the enhanced handler', async () => {
+  const { formProps } = await submit({ missingApi: 'fetch' });
+  function findEmail(node) {
+    if (Array.isArray(node)) return node.map(findEmail).find(Boolean);
+    if (node?.type === 'input' && node.props.name === 'email') return node.props;
+    if (node?.props) return findEmail(node.props.children);
+  }
+  const email = findEmail(formProps.children);
+  assert.equal(email.type, 'email');
+  assert.equal(email.required, true);
+  assert.match(email.title, /name@example\.com/);
+  // Native type=email allows a single domain label; the clinic endpoint does not.
+  const pattern = new RegExp('^(?:' + email.pattern + ')$', 'u');
+  for (const address of ['name@example', 'first.last@example']) assert.equal(pattern.test(address), false);
+  for (const address of ['name@example.com', 'first.last+tag@sub.example.sg']) assert.equal(pattern.test(address), true);
+});
+
 test('actual form has a native POST fallback with fixed private-data-free receipt URLs', async () => {
   const { formProps, prevented } = await submit();
   assert.equal(prevented, true);

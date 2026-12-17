@@ -117,7 +117,11 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
         </label>
         <label>
           Email (required)
-          <input name="email" type="email" autoComplete="email" required maxLength={160} />
+          <input
+            name="email" type="email" autoComplete="email" required maxLength={160}
+            pattern=".+@.+[.].+" title="Include the full domain after @, for example name@example.com."
+          />
+          <span className="form-note">Example: name@example.com</span>
         </label>
       </div>
       <div className="form-row">
