@@ -159,6 +159,9 @@ export default function ProcedureArticlePage({ article }: Props) {
   const findSection = (ids: string[]) => ids.map((id) => article.sections.find((section) => section.id === id)).find(Boolean)
     ?? article.sections.find((section) => ids.some((id) => section.id.includes(id)));
   const shortcutSections = [
+    // Put urgent guidance before the generic assessment match; duplicate targets keep the first label.
+    { label: 'When to seek urgent help', section: article.sections.find(({ id }) => ['urgent-assessment', 'when-to-seek-help', 'urgent'].includes(id)) },
+    { label: 'First aid', section: article.sections.find(({ id }) => id === 'first-aid') },
     { label: 'Suitability', section: findSection(['suitability', 'who-may-suit-rhinoplasty', 'who-this-is-for', 'candidate']) },
     { label: 'Consultation', section: findSection(['consultation', 'assessment', 'planning']) },
     { label: 'Cost factors', section: findSection(['cost-quotation']) },
