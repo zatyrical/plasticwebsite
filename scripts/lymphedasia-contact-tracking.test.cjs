@@ -7,10 +7,12 @@ function setup(fetchResponse, overrides = {}) {
   const events = [], requests = [], handlers = {};
   const button = { disabled: false, textContent: 'Submit enquiry' };
   const status = { hidden: true };
+  const check = { hidden: false };
   const payload = { name: 'Mock person', email: 'mock@example.test', message: 'Mock enquiry', website: '', ...overrides.payload };
   const form = { dataset: {}, action: 'https://www.drjeremysun.com/api/contact', resets: 0,
     botResets: 0, dispatchEvent(event) { if (event.type === 'enquiry-bot-reset') this.botResets++; },
-    querySelector: () => button, reportValidity: overrides.noReportValidity ? undefined : () => true, contains: () => true,
+    querySelector: selector => selector === '[data-enquiry-bot-check]' ? check : button,
+    reportValidity: overrides.noReportValidity ? undefined : () => true, contains: () => true,
     reset() { this.resets++; }, addEventListener(name, callback) { handlers[name] = callback; } };
   const timers = new Map();
   const window = {
@@ -24,7 +26,7 @@ function setup(fetchResponse, overrides = {}) {
   const context = vm.createContext({ window, document, FormData: window.FormData, URL, Event });
   if (overrides.noFromEntries) vm.runInContext('Object.fromEntries = undefined', context);
   vm.runInContext(source, context);
-  return { form, button, status, events, requests, handlers, context, payload, timers, submit: () => handlers.submit({ preventDefault() {} }) };
+  return { form, button, check, status, events, requests, handlers, context, payload, timers, submit: () => handlers.submit({ preventDefault() {} }) };
 }
 test('counts exactly one accepted enquiry, with fixed parameters and no submitted personal data', async () => {
   const s = setup({ ok: true, json: async () => ({ ok: true, accepted: true }) });
@@ -34,6 +36,7 @@ test('counts exactly one accepted enquiry, with fixed parameters and no submitte
   assert.equal(s.events[0][2].page_location, 'https://lymphedasia.com/contact/');
   for (const key of ['name', 'email', 'phone', 'message', 'enquiryType', 'enquiry_type']) assert.equal(key in s.events[0][2], false);
   assert.equal(s.status.className, 'la-form-status sent'); assert.equal(s.button.disabled, true);
+  assert.equal(s.check.hidden, true);
   assert.equal(s.form.botResets, 1);
 });
 for (const [label, response] of [
@@ -44,6 +47,7 @@ for (const [label, response] of [
 ]) test(label + ' is not a lead and retains form fields', async () => {
   const s = setup(response); await s.submit();
   assert.equal(s.events.length, 0); assert.equal(s.form.resets, 0); assert.equal(s.button.disabled, false);
+  assert.equal(s.check.hidden, false);
   assert.equal(s.status.className, 'la-form-status error');
   assert.equal(s.form.botResets, 1);
 });
@@ -192,6 +196,7 @@ test('a late receipt preserves edits made after submission and identifies them a
     assert.match(s.status.textContent, /changes you made while sending were not sent/i);
     assert.equal(s.status.className, 'la-form-status sent');
     assert.equal(s.button.disabled, true);
+    assert.equal(s.check.hidden, true);
     assert.equal(s.form.botResets, 1);
     await s.submit();
     assert.equal(s.requests.length, 1);

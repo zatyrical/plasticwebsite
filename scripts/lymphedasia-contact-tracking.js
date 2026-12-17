@@ -89,6 +89,11 @@
         show('We could not confirm that your enquiry was sent. Your details are still here. Please contact Astrid using the links below before submitting again.', 'error');
       } finally {
         window.clearTimeout(waitNotice);
+        // A locked receipt needs no further challenge. Keep the reset for every outcome.
+        if (sent) {
+          var check = form.querySelector('[data-enquiry-bot-check]');
+          if (check) check.hidden = true;
+        }
         form.dispatchEvent(new Event('enquiry-bot-reset'));
         sending = false;
         button.disabled = sent;
