@@ -164,11 +164,13 @@ test('server error suggestions remain plain text, never executable markup', asyn
 });
 
 test('unknown, oversized or provider errors retain the existing cautious contact message', async () => {
-  for (const [code, error] of [[502, 'Private provider detail'], [503, 'Unavailable'], [401, 'Unexpected'], [429, 'x'.repeat(401)], [422, {}], [400, '   ']]) {
+  for (const [code, error] of [[502, 'Private provider detail'], [503, 'Unavailable'], [401, 'Unexpected'], [409, 'Please send again.'], [429, 'x'.repeat(401)], [422, {}], [400, '   ']]) {
     const s = setup({ ok: false, status: code, json: async () => ({ error }) });
     await s.submit();
     assert.match(s.status.textContent, /could not confirm/);
     assert.match(s.status.textContent, /before submitting again/);
+    assert.doesNotMatch(s.status.textContent, /Please send again/);
+    assert.equal(s.requests.length, 1);
     assert.equal(s.form.resets, 0);
     assert.equal(s.button.disabled, false);
     assert.equal(s.events.length, 0);

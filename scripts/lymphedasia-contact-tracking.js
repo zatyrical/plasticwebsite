@@ -59,8 +59,11 @@
           show('The security check could not be verified. No enquiry was sent. Your details are still here. Please try a fresh check or contact Astrid using the links below.', 'error');
           return;
         }
-        if (!response.ok && [400, 403, 409, 413, 422, 429].indexOf(response.status) !== -1 &&
-            errorOnly && result.error.trim() && 400 >= result.error.length) {
+        // A conflict may follow a prior submission. Only relay the clinic's duplicate notice.
+        var duplicate = response.status === 409 && errorOnly &&
+          result.error === 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.';
+        var validation = [400, 403, 413, 422, 429].indexOf(response.status) !== -1;
+        if (!response.ok && errorOnly && (duplicate || validation) && result.error.trim() && 400 >= result.error.length) {
           show(result.error.trim() + ' Your details are still here. You can also contact Astrid using the links below.', 'error');
           return;
         }
