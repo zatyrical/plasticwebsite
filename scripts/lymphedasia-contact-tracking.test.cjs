@@ -8,10 +8,15 @@ function setup(fetchResponse, overrides = {}) {
   const button = { disabled: false, textContent: 'Submit enquiry' };
   const status = { hidden: true };
   const check = { hidden: false };
+  const focused = [];
   const payload = { name: 'Mock person', email: 'mock@example.test', message: 'Mock enquiry', website: '', ...overrides.payload };
   const form = { dataset: {}, action: 'https://www.drjeremysun.com/api/contact', resets: 0,
     botResets: 0, dispatchEvent(event) { if (event.type === 'enquiry-bot-reset') this.botResets++; },
-    querySelector: selector => selector === '[data-enquiry-bot-check]' ? check : button,
+    querySelector(selector) {
+      if (selector === '[data-enquiry-bot-check]') return check;
+      if (selector === 'button[type="submit"]') return button;
+      return { focus: () => focused.push(selector) };
+    },
     reportValidity: overrides.noReportValidity ? undefined : () => true, contains: () => true,
     reset() { this.resets++; }, addEventListener(name, callback) { handlers[name] = callback; } };
   const timers = new Map();
@@ -26,7 +31,7 @@ function setup(fetchResponse, overrides = {}) {
   const context = vm.createContext({ window, document, FormData: window.FormData, URL, Event });
   if (overrides.noFromEntries) vm.runInContext('Object.fromEntries = undefined', context);
   vm.runInContext(source, context);
-  return { form, button, check, status, events, requests, handlers, context, payload, timers, submit: () => handlers.submit({ preventDefault() {} }) };
+  return { form, button, check, focused, status, events, requests, handlers, context, payload, timers, submit: () => handlers.submit({ preventDefault() {} }) };
 }
 test('counts exactly one accepted enquiry, with fixed parameters and no submitted personal data', async () => {
   const s = setup({ ok: true, json: async () => ({ ok: true, accepted: true }) });
@@ -51,6 +56,32 @@ for (const [label, response] of [
   assert.equal(s.status.className, 'la-form-status error');
   assert.equal(s.form.botResets, 1);
 });
+for (const [field, value] of [['name', '   '], ['message', '\n \t\n']]) {
+  test('whitespace-only ' + field + ' keeps the check and lets the visitor correct the field', async () => {
+    const s = setup({ ok: true, json: async () => ({ ok: true, accepted: true }) }, { payload: { [field]: value } });
+    const before = { ...s.payload };
+    await s.submit();
+    assert.equal(s.requests.length, 0);
+    assert.equal(s.events.length, 0);
+    assert.equal(s.form.resets, 0);
+    assert.equal(s.form.botResets, 0);
+    assert.equal(s.check.hidden, false);
+    assert.equal(s.button.disabled, false);
+    assert.equal(s.timers.size, 0);
+    assert.deepEqual(s.payload, before);
+    assert.deepEqual(s.focused, ['[name="' + field + '"]']);
+    assert.equal(s.status.hidden, false);
+    assert.ok(s.status.textContent.includes(field));
+
+    s.payload[field] = field === 'name' ? '  Mock person  ' : '\n  Line one\nLine two  ';
+    await s.submit();
+    assert.equal(s.requests.length, 1);
+    assert.deepEqual(JSON.parse(s.requests[0].options.body), s.payload);
+    assert.equal(s.events.length, 1);
+    assert.equal(s.form.botResets, 1);
+    assert.equal(s.button.disabled, true);
+  });
+}
 test('concurrent submission is ignored', async () => {
   let resolve; const waiting = new Promise(r => { resolve = r; });
   const s = setup(() => waiting); const first = s.submit(); await s.submit();

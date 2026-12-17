@@ -36,6 +36,15 @@
       if (sending || sent || !form.reportValidity()) return;
       var payload = Object.fromEntries(new FormData(form).entries());
       if (String(payload.website || '').trim()) return;
+      // Native required accepts whitespace; the clinic trims these fields before validation.
+      var blank = !String(payload.name || '').trim() ? 'name' :
+        !String(payload.message || '').trim() ? 'message' : null;
+      if (blank) {
+        show(blank === 'name' ? 'Please enter your name.' : 'Please enter your enquiry message.', 'error');
+        var field = form.querySelector('[name="' + blank + '"]');
+        if (field) field.focus();
+        return;
+      }
       sending = true;
       button.disabled = true;
       button.textContent = 'Sending…';
