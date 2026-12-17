@@ -40,6 +40,10 @@
       button.disabled = true;
       button.textContent = 'Sending…';
       show('Sending your enquiry…', 'sending');
+      // A slow connection is not a delivery failure. Keep waiting for the original receipt.
+      var waitNotice = window.setTimeout(function () {
+        show('We are still waiting for confirmation. Please do not send the form again. You can contact Astrid using the links below to check whether your enquiry arrived.', 'sending');
+      }, 30000);
       try {
         var response = await window.fetch(form.action, {
           method: 'POST',
@@ -81,6 +85,7 @@
       } catch (_) {
         show('We could not confirm that your enquiry was sent. Your details are still here. Please contact Astrid using the links below before submitting again.', 'error');
       } finally {
+        window.clearTimeout(waitNotice);
         form.dispatchEvent(new Event('enquiry-bot-reset'));
         sending = false;
         button.disabled = sent;

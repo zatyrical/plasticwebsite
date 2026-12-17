@@ -12,7 +12,11 @@ function setup(fetchResponse, overrides = {}) {
     botResets: 0, dispatchEvent(event) { if (event.type === 'enquiry-bot-reset') this.botResets++; },
     querySelector: () => button, reportValidity: overrides.noReportValidity ? undefined : () => true, contains: () => true,
     reset() { this.resets++; }, addEventListener(name, callback) { handlers[name] = callback; } };
-  const window = { location: { origin: 'https://lymphedasia.com', pathname: '/contact/', href: 'https://lymphedasia.com/contact/?private=ignored' },
+  const timers = new Map();
+  const window = {
+    setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
+    clearTimeout(fn) { timers.delete(fn); },
+    location: { origin: 'https://lymphedasia.com', pathname: '/contact/', href: 'https://lymphedasia.com/contact/?private=ignored' },
     fetch: async (url, options) => { requests.push({ url, options }); return typeof fetchResponse === 'function' ? fetchResponse() : fetchResponse; },
     FormData: class { entries() { return Object.entries(payload); } },
     gtag: (...args) => events.push(args), ...overrides.window };
@@ -20,7 +24,7 @@ function setup(fetchResponse, overrides = {}) {
   const context = vm.createContext({ window, document, FormData: window.FormData, URL, Event });
   if (overrides.noFromEntries) vm.runInContext('Object.fromEntries = undefined', context);
   vm.runInContext(source, context);
-  return { form, button, status, events, requests, handlers, context, payload, submit: () => handlers.submit({ preventDefault() {} }) };
+  return { form, button, status, events, requests, handlers, context, payload, timers, submit: () => handlers.submit({ preventDefault() {} }) };
 }
 test('counts exactly one accepted enquiry, with fixed parameters and no submitted personal data', async () => {
   const s = setup({ ok: true, json: async () => ({ ok: true, accepted: true }) });
@@ -250,4 +254,49 @@ for (const [code, body] of [
   assert.equal(s.status.className, 'la-form-status error');
   assert.match(s.status.textContent, /contact Astrid .* before submitting again/);
   assert.doesNotMatch(s.status.textContent, /Please submit again|has been received/);
+});
+
+for (const phase of ['headers', 'body']) test('a long wait for ' + phase + ' gives a contact option without resending', async () => {
+  let finish;
+  const waiting = new Promise(resolve => { finish = resolve; });
+  const s = setup(phase === 'headers' ? () => waiting : { ok: true, json: () => waiting });
+  const pending = s.submit();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(s.status.textContent, /Sending your enquiry/);
+  for (const [fn, ms] of s.timers) {
+    assert.equal(ms, 30000);
+    s.timers.delete(fn);
+    fn();
+  }
+  assert.match(s.status.textContent, /still waiting.*contact Astrid/i);
+  assert.doesNotMatch(s.status.textContent, /received|failed|try again/i);
+  assert.equal(s.button.disabled, true);
+  assert.equal(s.form.botResets, 0);
+  assert.equal(s.form.resets, 0);
+  assert.equal(s.events.length, 0);
+  await s.submit();
+  assert.equal(s.requests.length, 1);
+  s.payload.message = 'Edits while waiting';
+  if (phase === 'headers') finish({ ok: false, status: 502, json: async () => ({}) });
+  else finish({ ok: true, accepted: true });
+  await pending;
+  assert.equal(s.form.resets, 0);
+  assert.equal(s.form.botResets, 1);
+  assert.equal(s.requests.length, 1);
+  if (phase === 'headers') {
+    assert.match(s.status.textContent, /could not confirm/);
+    assert.equal(s.events.length, 0);
+  } else {
+    assert.match(s.status.textContent, /original enquiry was received.*were not sent/);
+    assert.equal(s.events.length, 1);
+  }
+});
+
+test('a prompt receipt or connection error cancels delayed status updates', async () => {
+  for (const reply of [{ ok: true, json: async () => ({ ok: true, accepted: true }) }, () => { throw Error('offline'); }]) {
+    const s = setup(reply);
+    await s.submit();
+    assert.equal(s.timers.size, 0);
+    assert.match(s.status.textContent, /has been received|could not confirm/);
+  }
 });
