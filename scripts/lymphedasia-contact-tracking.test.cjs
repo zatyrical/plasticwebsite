@@ -7,19 +7,31 @@ function setup(fetchResponse, overrides = {}) {
   const events = [], requests = [], handlers = {};
   const button = { disabled: false, textContent: 'Submit enquiry' };
   const status = { hidden: true };
+  const check = { hidden: false };
+  const focused = [];
   const payload = { name: 'Mock person', email: 'mock@example.test', message: 'Mock enquiry', website: '', ...overrides.payload };
   const form = { dataset: {}, action: 'https://www.drjeremysun.com/api/contact', resets: 0,
     botResets: 0, dispatchEvent(event) { if (event.type === 'enquiry-bot-reset') this.botResets++; },
-    querySelector: () => button, reportValidity: () => true, contains: () => true,
+    querySelector(selector) {
+      if (selector === '[data-enquiry-bot-check]') return check;
+      if (selector === 'button[type="submit"]') return button;
+      return { focus: () => focused.push(selector) };
+    },
+    reportValidity: overrides.noReportValidity ? undefined : () => true, contains: () => true,
     reset() { this.resets++; }, addEventListener(name, callback) { handlers[name] = callback; } };
-  const window = { location: { origin: 'https://lymphedasia.com', pathname: '/contact/', href: 'https://lymphedasia.com/contact/?private=ignored' },
+  const timers = new Map();
+  const window = {
+    setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
+    clearTimeout(fn) { timers.delete(fn); },
+    location: { origin: 'https://lymphedasia.com', pathname: '/contact/', href: 'https://lymphedasia.com/contact/?private=ignored' },
     fetch: async (url, options) => { requests.push({ url, options }); return typeof fetchResponse === 'function' ? fetchResponse() : fetchResponse; },
     FormData: class { entries() { return Object.entries(payload); } },
     gtag: (...args) => events.push(args), ...overrides.window };
   const document = { readyState: 'complete', getElementById: id => id === 'la-contact-form' ? form : status };
   const context = vm.createContext({ window, document, FormData: window.FormData, URL, Event });
+  if (overrides.noFromEntries) vm.runInContext('Object.fromEntries = undefined', context);
   vm.runInContext(source, context);
-  return { form, button, status, events, requests, handlers, context, submit: () => handlers.submit({ preventDefault() {} }) };
+  return { form, button, check, focused, status, events, requests, handlers, context, payload, timers, submit: () => handlers.submit({ preventDefault() {} }) };
 }
 test('counts exactly one accepted enquiry, with fixed parameters and no submitted personal data', async () => {
   const s = setup({ ok: true, json: async () => ({ ok: true, accepted: true }) });
@@ -29,6 +41,7 @@ test('counts exactly one accepted enquiry, with fixed parameters and no submitte
   assert.equal(s.events[0][2].page_location, 'https://lymphedasia.com/contact/');
   for (const key of ['name', 'email', 'phone', 'message', 'enquiryType', 'enquiry_type']) assert.equal(key in s.events[0][2], false);
   assert.equal(s.status.className, 'la-form-status sent'); assert.equal(s.button.disabled, true);
+  assert.equal(s.check.hidden, true);
   assert.equal(s.form.botResets, 1);
 });
 for (const [label, response] of [
@@ -39,9 +52,36 @@ for (const [label, response] of [
 ]) test(label + ' is not a lead and retains form fields', async () => {
   const s = setup(response); await s.submit();
   assert.equal(s.events.length, 0); assert.equal(s.form.resets, 0); assert.equal(s.button.disabled, false);
+  assert.equal(s.check.hidden, false);
   assert.equal(s.status.className, 'la-form-status error');
   assert.equal(s.form.botResets, 1);
 });
+for (const [field, value] of [['name', '   '], ['message', '\n \t\n']]) {
+  test('whitespace-only ' + field + ' keeps the check and lets the visitor correct the field', async () => {
+    const s = setup({ ok: true, json: async () => ({ ok: true, accepted: true }) }, { payload: { [field]: value } });
+    const before = { ...s.payload };
+    await s.submit();
+    assert.equal(s.requests.length, 0);
+    assert.equal(s.events.length, 0);
+    assert.equal(s.form.resets, 0);
+    assert.equal(s.form.botResets, 0);
+    assert.equal(s.check.hidden, false);
+    assert.equal(s.button.disabled, false);
+    assert.equal(s.timers.size, 0);
+    assert.deepEqual(s.payload, before);
+    assert.deepEqual(s.focused, ['[name="' + field + '"]']);
+    assert.equal(s.status.hidden, false);
+    assert.ok(s.status.textContent.includes(field));
+
+    s.payload[field] = field === 'name' ? '  Mock person  ' : '\n  Line one\nLine two  ';
+    await s.submit();
+    assert.equal(s.requests.length, 1);
+    assert.deepEqual(JSON.parse(s.requests[0].options.body), s.payload);
+    assert.equal(s.events.length, 1);
+    assert.equal(s.form.botResets, 1);
+    assert.equal(s.button.disabled, true);
+  });
+}
 test('concurrent submission is ignored', async () => {
   let resolve; const waiting = new Promise(r => { resolve = r; });
   const s = setup(() => waiting); const first = s.submit(); await s.submit();
@@ -59,6 +99,18 @@ test('honeypot does not submit or count', async () => {
 test('unsupported fetch preserves native HTML form submission', () => {
   const s = setup(null, { window: { fetch: undefined } }); assert.equal(s.handlers.submit, undefined);
 });
+for (const [feature, overrides] of [
+  ['Object.fromEntries', { noFromEntries: true }],
+  ['FormData.entries', { window: { FormData: class {} } }],
+  ['reportValidity', { noReportValidity: true }]
+]) {
+  test('missing ' + feature + ' leaves native submission available', () => {
+    const s = setup(null, overrides);
+    assert.equal(s.handlers.submit, undefined);
+    assert.equal(s.button.disabled, false);
+    assert.equal(s.form.dataset.enquiryTracking, undefined);
+  });
+}
 test('duplicate script does not attach another listener', async () => {
   const s = setup({ ok: true, json: async () => ({ ok: true, accepted: true }) }); const handler = s.handlers.submit;
   vm.runInContext(source, s.context); assert.equal(s.handlers.submit, handler);
@@ -147,13 +199,176 @@ test('server error suggestions remain plain text, never executable markup', asyn
 });
 
 test('unknown, oversized or provider errors retain the existing cautious contact message', async () => {
-  for (const [code, error] of [[502, 'Private provider detail'], [503, 'Unavailable'], [401, 'Unexpected'], [429, 'x'.repeat(401)], [422, {}], [400, '   ']]) {
+  for (const [code, error] of [[502, 'Private provider detail'], [503, 'Unavailable'], [401, 'Unexpected'], [409, 'Please send again.'], [429, 'x'.repeat(401)], [422, {}], [400, '   ']]) {
     const s = setup({ ok: false, status: code, json: async () => ({ error }) });
     await s.submit();
     assert.match(s.status.textContent, /could not confirm/);
     assert.match(s.status.textContent, /before submitting again/);
+    assert.doesNotMatch(s.status.textContent, /Please send again/);
+    assert.equal(s.requests.length, 1);
     assert.equal(s.form.resets, 0);
     assert.equal(s.button.disabled, false);
     assert.equal(s.events.length, 0);
+  }
+});
+
+test('a late receipt preserves edits made after submission and identifies them as unsent', async () => {
+  const edits = { name: 'Changed', email: 'updated@example.test', phone: '123', enquiryType: 'Other', message: 'Later edit' };
+  for (const [field, value] of Object.entries(edits)) {
+    let resolve;
+    const waiting = new Promise(r => { resolve = r; });
+    const s = setup(() => waiting, { payload: { phone: '', enquiryType: 'Consultation' } });
+    const pending = s.submit();
+    s.payload[field] = value;
+    resolve({ ok: true, json: async () => ({ ok: true, accepted: true }) });
+    await pending;
+    assert.notEqual(JSON.parse(s.requests[0].options.body)[field], value);
+    assert.equal(s.form.resets, 0, field);
+    assert.match(s.status.textContent, /changes you made while sending were not sent/i);
+    assert.equal(s.status.className, 'la-form-status sent');
+    assert.equal(s.button.disabled, true);
+    assert.equal(s.check.hidden, true);
+    assert.equal(s.form.botResets, 1);
+    await s.submit();
+    assert.equal(s.requests.length, 1);
+    assert.equal(s.events.length, 1);
+    assert.equal(JSON.stringify(s.events).includes(value), false);
+  }
+});
+
+test('edits after a locked receipt are identified as unsent without resubmitting or counting another lead', async () => {
+  for (const name of ['name', 'email', 'phone', 'enquiryType', 'message']) {
+    const s = setup({ ok: true, json: async () => ({ ok: true, accepted: true }) });
+    await s.submit();
+    const receipt = s.status.textContent;
+    const edit = (field, type) => s.handlers[type]?.({ target: { name: field } });
+    edit('pageUrl', 'input');
+    assert.equal(s.status.textContent, receipt);
+    s.payload[name] = 'Later correction';
+    edit(name, name === 'enquiryType' ? 'change' : 'input');
+    assert.match(s.status.textContent, /previous enquiry was received.*changes have not been sent.*contact Astrid/i, name);
+    await s.submit();
+    assert.equal(s.payload[name], 'Later correction');
+    assert.equal(s.button.disabled, true);
+    assert.equal(s.check.hidden, true);
+    assert.equal(s.requests.length, 1);
+    assert.equal(s.events.length, 1);
+    assert.equal(s.form.resets, 1);
+  }
+});
+
+test('typing before confirmation or after a connection error never implies receipt', async () => {
+  const s = setup(async () => { throw Error('offline'); });
+  const pending = s.submit();
+  const sending = s.status.textContent;
+  s.handlers.input?.({ target: { name: 'message' } });
+  assert.equal(s.status.textContent, sending);
+  await pending;
+  s.handlers.change?.({ target: { name: 'email' } });
+  assert.match(s.status.textContent, /could not confirm.*before submitting again/i);
+  assert.equal(s.events.length, 0);
+  assert.equal(s.button.disabled, false);
+});
+
+test('a changed hidden value alone still clears the submitted enquiry', async () => {
+  const s = setup({ ok: true, json: async () => ({ ok: true, accepted: true }) });
+  const pending = s.submit();
+  s.payload.pageUrl = 'https://example.invalid/';
+  await pending;
+  assert.equal(s.form.resets, 1);
+  assert.match(s.status.textContent, /Your enquiry has been received/);
+});
+
+test('explicit pre-delivery failure tells the visitor that nothing was sent', async () => {
+  const error = 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.';
+  const s = setup({ ok: false, status: 503, json: async () => ({ error }) });
+  await s.submit();
+  assert.match(s.status.textContent, /No enquiry was sent/);
+  assert.match(s.status.textContent, /Your details are still here/);
+  assert.match(s.status.textContent, /Astrid/);
+  assert.equal(s.status.className, 'la-form-status error');
+  assert.equal(s.form.resets, 0);
+  assert.equal(s.form.botResets, 1);
+  assert.equal(s.button.disabled, false);
+  assert.equal(s.events.length, 0);
+  assert.equal(s.requests.length, 1);
+});
+
+test('a different status, ambiguous text or conflicting receipt cannot certify non-delivery', async () => {
+  const error = 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.';
+  for (const [status, body] of [
+    [502, { error }], [503, { error: error + ' Try again.' }],
+    [503, { error, accepted: true }], [503, { error, ok: true }]
+  ]) {
+    const s = setup({ ok: false, status, json: async () => body });
+    await s.submit();
+    assert.match(s.status.textContent, /contact Astrid .* before submitting again/);
+    assert.doesNotMatch(s.status.textContent, /No enquiry was sent/);
+    assert.equal(s.form.resets, 0);
+    assert.equal(s.events.length, 0);
+    assert.equal(s.requests.length, 1);
+  }
+});
+
+for (const [code, body] of [
+  [200, { ok: true, accepted: true, error: 'Delivery failed.' }],
+  [200, { ok: true, accepted: false, error: 'Please submit again.' }],
+  [422, { error: 'Please submit again.', accepted: true }],
+  [400, { error: 'Please submit again.', ok: true }]
+]) test('mixed ' + code + ' reply with ' + JSON.stringify(body) + ' never claims receipt or asks for a retry', async () => {
+  const s = setup({ ok: code === 200, status: code, json: async () => body });
+  await s.submit();
+  assert.equal(s.events.length, 0);
+  assert.equal(s.form.resets, 0);
+  assert.equal(s.requests.length, 1);
+  assert.equal(s.form.botResets, 1);
+  assert.equal(s.button.disabled, false);
+  assert.equal(s.status.className, 'la-form-status error');
+  assert.match(s.status.textContent, /contact Astrid .* before submitting again/);
+  assert.doesNotMatch(s.status.textContent, /Please submit again|has been received/);
+});
+
+for (const phase of ['headers', 'body']) test('a long wait for ' + phase + ' gives a contact option without resending', async () => {
+  let finish;
+  const waiting = new Promise(resolve => { finish = resolve; });
+  const s = setup(phase === 'headers' ? () => waiting : { ok: true, json: () => waiting });
+  const pending = s.submit();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(s.status.textContent, /Sending your enquiry/);
+  for (const [fn, ms] of s.timers) {
+    assert.equal(ms, 30000);
+    s.timers.delete(fn);
+    fn();
+  }
+  assert.match(s.status.textContent, /still waiting.*contact Astrid/i);
+  assert.doesNotMatch(s.status.textContent, /received|failed|try again/i);
+  assert.equal(s.button.disabled, true);
+  assert.equal(s.form.botResets, 0);
+  assert.equal(s.form.resets, 0);
+  assert.equal(s.events.length, 0);
+  await s.submit();
+  assert.equal(s.requests.length, 1);
+  s.payload.message = 'Edits while waiting';
+  if (phase === 'headers') finish({ ok: false, status: 502, json: async () => ({}) });
+  else finish({ ok: true, accepted: true });
+  await pending;
+  assert.equal(s.form.resets, 0);
+  assert.equal(s.form.botResets, 1);
+  assert.equal(s.requests.length, 1);
+  if (phase === 'headers') {
+    assert.match(s.status.textContent, /could not confirm/);
+    assert.equal(s.events.length, 0);
+  } else {
+    assert.match(s.status.textContent, /original enquiry was received.*were not sent/);
+    assert.equal(s.events.length, 1);
+  }
+});
+
+test('a prompt receipt or connection error cancels delayed status updates', async () => {
+  for (const reply of [{ ok: true, json: async () => ({ ok: true, accepted: true }) }, () => { throw Error('offline'); }]) {
+    const s = setup(reply);
+    await s.submit();
+    assert.equal(s.timers.size, 0);
+    assert.match(s.status.textContent, /has been received|could not confirm/);
   }
 });
