@@ -275,11 +275,12 @@ export async function POST(request: NextRequest) {
     <p><strong>Email:</strong> ${escapeHtml(email)}</p>
     <p><strong>Phone:</strong> ${escapeHtml(phone || 'Not provided')}</p>
     <p><strong>Enquiry type:</strong> ${escapeHtml(enquiryType)}</p>
-    <p><strong>Page/source:</strong> ${escapeHtml(pageUrl || 'Not provided')}</p>
+    <p><strong>Form site (reported):</strong> ${escapeHtml(origin ? new URL(origin).hostname : 'Not provided')}</p>
+    <p><strong>Page (reported):</strong> ${escapeHtml(pageUrl || 'Not provided')}</p>
     <p><strong>Message:</strong></p>
     <p>${escapeHtml(message).replaceAll('\n', '<br />')}</p>
     <hr />
-    <p style="color:#667; font-size:12px;">Source: drjeremysun.com enquiry form. IP: ${escapeHtml(ip)}</p>
+    <p style="color:#667; font-size:12px;">IP: ${escapeHtml(ip)}</p>
   `;
 
   let resendResponse: Response;

@@ -22,6 +22,26 @@ test('multiline messages at the textarea limit retain their ending across JSON a
   }
 });
 
+test('clinic email distinguishes the reported form site from the submitted page', async () => {
+  for (const [origin, pageUrl, site] of [
+    ['https://lymphedasia.com', 'https://lymphedasia.com/contact/', 'lymphedasia.com'],
+    ['https://www.drjeremysun.com', '', 'www.drjeremysun.com'],
+    ['https://www.lymphedasia.com', 'https://drjeremysun.com/', 'www.lymphedasia.com'],
+    ['', 'https://lymphedasia.com/contact/', 'Not provided']
+  ]) {
+    for (const native of [false, true]) {
+      const api = handler({ fetch: async () => ({ ok: true }) });
+      const result = await api.post({ ...valid, pageUrl }, { native, headers: { origin } });
+      assert.equal(result.status, 200);
+      assert.equal(api.calls.length, 1);
+      const { html } = JSON.parse(api.calls[0][1].body);
+      assert.ok(html.includes(`<strong>Form site (reported):</strong> ${site}</p>`));
+      assert.ok(html.includes(`<strong>Page (reported):</strong> ${pageUrl || 'Not provided'}</p>`));
+      assert.doesNotMatch(html, /Source: drjeremysun\.com enquiry form/);
+    }
+  }
+});
+
 function handler({ fetch, env = { RESEND_API_KEY: 'mock-only', CONTACT_TO_EMAIL: 'clinic@invalid.test' }, signalFactory = (delay) => AbortSignal.timeout(delay), now = () => Date.now() } = {}) {
   const calls = [];
   const logs = [];
