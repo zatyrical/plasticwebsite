@@ -146,6 +146,7 @@
 .portrait-media-image img{width:auto;max-width:62%;object-fit:contain;box-shadow:0 18px 45px rgba(0,0,0,.22);border-radius:14px}
 .wide-media-image{background:#0b0f0f}
 .wide-media-image img{object-fit:contain}
+.media-page-content .media-visual-card:hover .wide-media-image img{transform:none}
 .media-card small,.media-feature-card small,.media-card h3,.media-feature-card h3,.media-card p,.media-feature-card p,.media-card span,.media-feature-card span{margin-left:24px;margin-right:24px}
 .media-card small,.media-feature-card small{display:block;margin-bottom:10px;color:var(--gold);font-size:12px;font-weight:700;letter-spacing:.11em;text-transform:uppercase}
 .media-card h3,.media-feature-card h3{margin-top:0;margin-bottom:12px;font-size:24px;line-height:1.05;letter-spacing:-.045em}
