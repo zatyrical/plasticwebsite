@@ -28,7 +28,7 @@ const latestModifiedPaths = new Map([
   ['/lymphedema-surgery-singapore', '2026-10-15'],
   ['/lymphovenous-bypass-lva-surgery-singapore', '2026-10-11'],
   ['/st-lukes-eldercare-symposium-lymphoedema-wound-care-2026', '2026-10-10'],
-  ['/media', '2026-11-04'],
+  ['/media', '2026-12-18'],
   ['/24-hour-rapid-recovery-breast-augmentation-singapore', '2026-11-24'],
   ['/asian-rhinoplasty-singapore', '2026-10-13'],
   ['/rib-rhinoplasty-singapore', '2026-10-13'],
