@@ -71,7 +71,7 @@ const educationFeatures: MediaFeature[] = [
   {
     source: 'Invited speaker · 18 December 2026',
     title: 'JSPRS 2026 — CLyVeB-AD-1 research',
-    description: 'Dr Jeremy Sun presented the CLyVeB-AD-1 study at the International Session of the 35th Research Council Meeting of the Japan Society of Plastic and Reconstructive Surgery in Naha, Japan. The study investigates cervical lymphatic-venous bypass in Alzheimer’s disease.',
+    description: 'The organisers of the Japan Society of Plastic and Reconstructive Surgery’s 35th Research Council Meeting invited Dr Jeremy Sun to share his team’s research on deep neck lymphatic surgery. He was one of four speakers from institutions outside Japan in the International Session in Naha. His talk focused on CLyVeB-AD-1, a study of cervical lymphatic-venous bypass in Alzheimer’s disease.',
     href: 'https://img01.ace-cms.jp/usr/35jsprs-kiso/img/261214174902.pdf#page=6',
     label: 'View the JSPRS programme (PDF, session ISO1-4)',
     image: '/images/media/jsprs-2026-jeremy-sun-clyveb-ad-1.webp',
