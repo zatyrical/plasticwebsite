@@ -79,6 +79,21 @@ function clean(value: unknown, maxLength = MAX_FIELD_LENGTH) {
   return String(value || '').trim().slice(0, maxLength);
 }
 
+// Keep only a recognised clinic page, including for older clients that send a full URL.
+// This field is reported context, not proof of origin, and never controls delivery.
+function reportedPage(value: unknown) {
+  if (typeof value !== 'string' || !/^https:\/\//i.test(value.trim())) return '';
+
+  try {
+    const url = new URL(value.trim());
+    if (!ALLOWED_ORIGINS.has(url.origin) || url.username || url.password) return '';
+    const page = url.origin + url.pathname;
+    return page.length <= 300 ? page : '';
+  } catch {
+    return '';
+  }
+}
+
 function escapeHtml(value: string) {
   return value
     .replaceAll('&', '&amp;')
@@ -188,7 +203,7 @@ export async function POST(request: NextRequest) {
   const enquiryType = clean(payload.enquiryType, 120) || 'Website enquiry';
   // Native form encodings use CRLF; textarea maxlength counts each newline once.
   const message = clean(String(payload.message || '').replace(/\r\n?/g, '\n'), MAX_MESSAGE_LENGTH);
-  const pageUrl = clean(payload.pageUrl, 300);
+  const pageUrl = reportedPage(payload.pageUrl);
   const redirectSuccess = safeRedirect(payload.redirectSuccess);
   const redirectError = safeRedirect(payload.redirectError);
 
@@ -275,11 +290,12 @@ export async function POST(request: NextRequest) {
     <p><strong>Email:</strong> ${escapeHtml(email)}</p>
     <p><strong>Phone:</strong> ${escapeHtml(phone || 'Not provided')}</p>
     <p><strong>Enquiry type:</strong> ${escapeHtml(enquiryType)}</p>
-    <p><strong>Page/source:</strong> ${escapeHtml(pageUrl || 'Not provided')}</p>
+    <p><strong>Form site (reported):</strong> ${escapeHtml(origin ? new URL(origin).hostname : 'Not provided')}</p>
+    <p><strong>Page (reported):</strong> ${escapeHtml(pageUrl || 'Not provided')}</p>
     <p><strong>Message:</strong></p>
     <p>${escapeHtml(message).replaceAll('\n', '<br />')}</p>
     <hr />
-    <p style="color:#667; font-size:12px;">Source: drjeremysun.com enquiry form. IP: ${escapeHtml(ip)}</p>
+    <p style="color:#667; font-size:12px;">IP: ${escapeHtml(ip)}</p>
   `;
 
   let resendResponse: Response;
