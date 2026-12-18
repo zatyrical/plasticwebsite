@@ -14,6 +14,8 @@
     form.dataset.enquiryTracking = 'ready';
     var sending = false;
     var sent = false;
+    var editableFields = ['name', 'email', 'phone', 'enquiryType', 'message'];
+    var laterEditShown = false;
     function track(name, method) {
       try {
         if (typeof window.gtag === 'function') window.gtag('event', name, {
@@ -31,6 +33,14 @@
       status.className = 'la-form-status ' + state;
       status.hidden = false;
     }
+    function noteLaterEdit(event) {
+      // Keep the original receipt distinct from new text. Announce only once.
+      if (!sent || laterEditShown || editableFields.indexOf(event.target.name) === -1) return;
+      laterEditShown = true;
+      show('Your previous enquiry was received. These changes have not been sent. Please contact Astrid using the links below to update your details.', 'sent');
+    }
+    form.addEventListener('input', noteLaterEdit);
+    form.addEventListener('change', noteLaterEdit);
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
       if (sending || sent || !form.reportValidity()) return;
@@ -84,7 +94,7 @@
         sent = true;
         // Compare only editable fields. Hidden values can change during delivery.
         var current = Object.fromEntries(new FormData(form).entries());
-        var edited = ['name', 'email', 'phone', 'enquiryType', 'message'].some(function (field) {
+        var edited = editableFields.some(function (field) {
           return current[field] !== payload[field];
         });
         if (edited) {

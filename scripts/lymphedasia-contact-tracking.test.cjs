@@ -236,6 +236,40 @@ test('a late receipt preserves edits made after submission and identifies them a
   }
 });
 
+test('edits after a locked receipt are identified as unsent without resubmitting or counting another lead', async () => {
+  for (const name of ['name', 'email', 'phone', 'enquiryType', 'message']) {
+    const s = setup({ ok: true, json: async () => ({ ok: true, accepted: true }) });
+    await s.submit();
+    const receipt = s.status.textContent;
+    const edit = (field, type) => s.handlers[type]?.({ target: { name: field } });
+    edit('pageUrl', 'input');
+    assert.equal(s.status.textContent, receipt);
+    s.payload[name] = 'Later correction';
+    edit(name, name === 'enquiryType' ? 'change' : 'input');
+    assert.match(s.status.textContent, /previous enquiry was received.*changes have not been sent.*contact Astrid/i, name);
+    await s.submit();
+    assert.equal(s.payload[name], 'Later correction');
+    assert.equal(s.button.disabled, true);
+    assert.equal(s.check.hidden, true);
+    assert.equal(s.requests.length, 1);
+    assert.equal(s.events.length, 1);
+    assert.equal(s.form.resets, 1);
+  }
+});
+
+test('typing before confirmation or after a connection error never implies receipt', async () => {
+  const s = setup(async () => { throw Error('offline'); });
+  const pending = s.submit();
+  const sending = s.status.textContent;
+  s.handlers.input?.({ target: { name: 'message' } });
+  assert.equal(s.status.textContent, sending);
+  await pending;
+  s.handlers.change?.({ target: { name: 'email' } });
+  assert.match(s.status.textContent, /could not confirm.*before submitting again/i);
+  assert.equal(s.events.length, 0);
+  assert.equal(s.button.disabled, false);
+});
+
 test('a changed hidden value alone still clears the submitted enquiry', async () => {
   const s = setup({ ok: true, json: async () => ({ ok: true, accepted: true }) });
   const pending = s.submit();
