@@ -59,7 +59,7 @@ test('analytics exception is contained', () => {
   assert.doesNotThrow(() => tracker({ location, gtag: () => { throw new Error('mock analytics unavailable'); } })(true, { accepted: true }));
 });
 
-async function submit({ initialFields, slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
+async function submit({ editAfterReceipt, initialFields, slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
   const states = [[], [], []];
   const events = [];
   const requests = [];
@@ -139,6 +139,18 @@ async function submit({ initialFields, slowPhase, hydrate = false, missingApi, p
   const pending = rendered.props.onSubmit({ preventDefault: () => { prevented = true; }, currentTarget: form });
   if (pendingEdit) Object.assign(form.fields, pendingEdit);
   await pending;
+  if (editAfterReceipt) {
+    hook = 0;
+    const receipt = component({});
+    function findField(node) {
+      if (Array.isArray(node)) return node.map(findField).find(Boolean);
+      if (node?.props?.name === editAfterReceipt) return node.props;
+      if (node?.props) return findField(node.props.children);
+    }
+    const field = findField(receipt.props.children);
+    form.fields[editAfterReceipt] = 'Changed after receipt';
+    field.onChange?.({ target: { name: editAfterReceipt, value: form.fields[editAfterReceipt] } });
+  }
   assert.equal(timers.size, 0);
   return { focused, states, events, requests, resets, botResets, prevented, formProps: rendered.props };
 }
@@ -416,4 +428,24 @@ test('slow confirmation gives a contact option and leaves the original request i
     assert.match(messages[2], lateError ? /could not confirm/ : /original enquiry was received.*were not sent/);
     assert.equal(result.events.length, lateError ? 0 : 1);
   }
+});
+
+test('editing after receipt distinguishes unsent changes without submitting again', async () => {
+  for (const editAfterReceipt of ['name', 'email', 'phone', 'enquiryType', 'message']) {
+    const result = await submit({ editAfterReceipt });
+    assert.match(result.states[1].at(-1), /previous enquiry was received.*not been sent/i);
+    assert.equal(result.states[0].at(-1), 'idle');
+    assert.equal(result.requests.length, 1);
+    assert.equal(result.events.length, 1);
+    assert.equal(result.resets, 1);
+    assert.equal(result.botResets, 1);
+  }
+});
+
+test('editing after a connection failure preserves the check-first advice', async () => {
+  const result = await submit({ networkError: true, editAfterReceipt: 'message' });
+  assert.equal(result.states[0].at(-1), 'error');
+  assert.match(result.states[1].at(-1), /contact the clinic before submitting again/i);
+  assert.equal(result.requests.length, 1);
+  assert.equal(result.events.length, 0);
 });

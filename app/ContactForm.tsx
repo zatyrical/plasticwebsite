@@ -24,6 +24,12 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
     setPageUrl(`${window.location.origin}${window.location.pathname}`);
   }, []);
 
+  function handleEdit() {
+    if (status !== 'sent') return;
+    setStatus('idle');
+    setMessage('Your previous enquiry was received. These changes have not been sent. To update that enquiry, please contact the clinic.');
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     // Leave native POST in control unless we can both send and handle the receipt.
     if (typeof fetch !== 'function' || typeof FormData !== 'function' ||
@@ -113,12 +119,12 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       <div className="form-row">
         <label>
           Name (required)
-          <input name="name" type="text" autoComplete="name" required maxLength={120} />
+          <input name="name" onChange={handleEdit} type="text" autoComplete="name" required maxLength={120} />
         </label>
         <label>
           Email (required)
           <input
-            name="email" type="email" autoComplete="email" required maxLength={160}
+            name="email" onChange={handleEdit} type="email" autoComplete="email" required maxLength={160}
             pattern=".+@.+[.].+" title="Include the full domain after @, for example name@example.com."
           />
           <span className="form-note">Example: name@example.com</span>
@@ -127,11 +133,11 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       <div className="form-row">
         <label>
           Phone (optional)
-          <input name="phone" type="tel" autoComplete="tel" maxLength={60} />
+          <input name="phone" onChange={handleEdit} type="tel" autoComplete="tel" maxLength={60} />
         </label>
         <label>
           Enquiry type
-          <select name="enquiryType" defaultValue={defaultEnquiryType}>
+          <select name="enquiryType" onChange={handleEdit} defaultValue={defaultEnquiryType}>
             <option>Consultation enquiry</option>
             <option>Aesthetic surgery</option>
             <option>Reconstructive surgery</option>
@@ -143,7 +149,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       <div className="form-message">
         <label htmlFor={messageId}>Message (required)</label>
         <p id={messageHintId} className="form-note">Please include the reason for enquiry and preferred contact method. Do not include urgent medical information.</p>
-        <textarea id={messageId} name="message" rows={5} required maxLength={2000} aria-describedby={messageHintId} />
+        <textarea id={messageId} name="message" onChange={handleEdit} rows={5} required maxLength={2000} aria-describedby={messageHintId} />
       </div>
       <label className="hp-field" aria-hidden="true">
         Leave this field blank
