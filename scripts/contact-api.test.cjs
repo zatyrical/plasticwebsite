@@ -42,6 +42,37 @@ test('clinic email distinguishes the reported form site from the submitted page'
   }
 });
 
+test('clinic notification retains only a recognised reported page origin and path', async () => {
+  const cases = [
+    ['https://www.drjeremysun.com/breast-augmentation-singapore?synthetic=removed#removed', 'https://www.drjeremysun.com/breast-augmentation-singapore'],
+    ['https://lymphedasia.com/contact/?synthetic=' + 'x'.repeat(500), 'https://lymphedasia.com/contact/'],
+    ['https://www.lymphedasia.com/', 'https://www.lymphedasia.com/'],
+    ['https://drjeremysun.com/', 'https://drjeremysun.com/'],
+    ['https://other.invalid/contact/?synthetic=removed', 'Not provided'],
+    ['https://www.drjeremysun.com.other.invalid/contact', 'Not provided'],
+    ['https://other.invalid@www.drjeremysun.com/contact', 'Not provided'],
+    ['http://www.drjeremysun.com/contact', 'Not provided'],
+    ['https://www.drjeremysun.com:1234/contact', 'Not provided'],
+    ['not a URL', 'Not provided'],
+    ['https://www.drjeremysun.com/' + 'x'.repeat(300), 'Not provided']
+  ];
+  for (const [pageUrl, expected] of cases) {
+    for (const format of [{}, { native: true }, { multipart: true }]) {
+      const api = handler({ fetch: async () => ({ ok: true }) });
+      const result = await api.post({ ...valid, pageUrl }, format);
+      assert.equal(result.status, 200);
+      assert.equal(result.body.accepted, true);
+      assert.equal(api.calls.length, 1);
+      const { html, reply_to } = JSON.parse(api.calls[0][1].body);
+      assert.equal(reply_to, valid.email);
+      assert.ok(html.includes(`<strong>Page (reported):</strong> ${expected}</p>`));
+      assert.ok(html.includes('<strong>Form site (reported):</strong> www.drjeremysun.com</p>'));
+      assert.ok(html.includes('<p>Mock only</p>'));
+      assert.doesNotMatch(html, /synthetic=|#removed/);
+    }
+  }
+});
+
 function handler({ fetch, env = { RESEND_API_KEY: 'mock-only', CONTACT_TO_EMAIL: 'clinic@invalid.test' }, signalFactory = (delay) => AbortSignal.timeout(delay), now = () => Date.now() } = {}) {
   const calls = [];
   const logs = [];
