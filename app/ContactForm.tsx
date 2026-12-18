@@ -20,17 +20,44 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
   const [pageUrl, setPageUrl] = useState('');
 
   useEffect(() => {
-    setPageUrl(window.location.href);
+    // Identify the source page without copying query parameters or fragments into the clinic email.
+    setPageUrl(`${window.location.origin}${window.location.pathname}`);
   }, []);
 
+  function handleEdit() {
+    if (status !== 'sent') return;
+    setStatus('idle');
+    setMessage('Your previous enquiry was received. These changes have not been sent. To update that enquiry, please contact the clinic.');
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    // Leave native POST in control unless we can both send and handle the receipt.
+    if (typeof fetch !== 'function' || typeof FormData !== 'function' ||
+        typeof FormData.prototype.entries !== 'function' || typeof FormData.prototype.get !== 'function' ||
+        typeof Object.fromEntries !== 'function') return;
+
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
 
+    // Native required accepts whitespace, but the clinic endpoint trims both fields.
+    for (const field of ['name', 'message']) {
+      if (!String(formData.get(field) ?? '').trim()) {
+        setStatus('error');
+        setMessage(field === 'name' ? 'Please enter your name.' : 'Please enter your enquiry message.');
+        form.querySelector<HTMLElement>(`[name="${field}"]`)?.focus();
+        return;
+      }
+    }
+
     setStatus('sending');
     setMessage('Please wait while we send your enquiry.');
 
+    // A slow connection is not a delivery failure. Keep waiting for the original receipt.
+    const waitNotice = window.setTimeout(() => {
+      setMessage('We are still waiting for confirmation. Please do not send the form again. You can contact Astrid using the links below to check whether your enquiry arrived.');
+    }, 30000);
+    const unconfirmed = 'We could not confirm that your enquiry was sent. Your details are still here. Please contact the clinic before submitting again.';
     try {
       const response = await fetch('/api/contact', {
         method: 'POST',
@@ -40,26 +67,48 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
 
       const data = await response.json().catch(() => null);
 
-      if (response.ok && typeof data?.accepted !== 'boolean') {
+      // An error alongside an acknowledgement leaves delivery uncertain, even on HTTP 200.
+      if (response.ok && (data?.ok !== true || typeof data.accepted !== 'boolean' ||
+          Object.prototype.hasOwnProperty.call(data, 'error'))) {
         setStatus('error');
-        setMessage('We could not confirm that your enquiry was sent. Your details are still here. Please contact the clinic before submitting again.');
+        setMessage(unconfirmed);
         return;
       }
 
       if (response.ok) {
-        form.reset();
+        // Only the original snapshot was sent. Ignore changes to hidden fields.
+        const current = new FormData(form);
+        const edited = ['name', 'email', 'phone', 'enquiryType', 'message'].some(
+          field => current.get(field) !== formData.get(field)
+        );
+        if (!edited) form.reset();
         setStatus('sent');
-        setMessage('Thank you. Your enquiry has been received. The clinic team will respond through the contact details provided.');
+        setMessage(edited
+          ? 'Your original enquiry was received. Changes you made while sending were not sent. Please contact the clinic to update your details.'
+          : 'Thank you. Your enquiry has been received. The clinic team will respond through the contact details provided.');
         trackAcceptedEnquiry(response.ok, data);
         return;
       }
 
       setStatus('error');
-      setMessage(data?.error || 'Sorry, the enquiry could not be sent. Please try again later.');
+      // A gateway failure may follow delivery. Don't pass through arbitrary retry advice.
+      const detail = typeof data?.error === 'string' && Object.keys(data).length === 1
+        ? data.error.trim() : '';
+      const validationError = [400, 403, 413, 422, 429].includes(response.status);
+      const knownReceipt =
+        (response.status === 409 && detail === 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.') ||
+        (response.status === 502 && detail === 'We could not confirm that your enquiry was sent. Please contact the clinic before submitting again.') ||
+        (response.status === 503 && [
+          'The enquiry form is not configured yet. Please try again later.',
+          'The security check is temporarily unavailable. Please contact the clinic directly.',
+          'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.'
+        ].includes(detail));
+      setMessage(detail && detail.length <= 400 && (validationError || knownReceipt) ? detail : unconfirmed);
     } catch {
       setStatus('error');
-      setMessage('We could not confirm that your enquiry was sent. Your details are still here. Please check your connection or contact Astrid using the WhatsApp link below.');
+      setMessage(unconfirmed);
     } finally {
+      window.clearTimeout(waitNotice);
       // Siteverify tokens are single use, including when email delivery fails.
       form.dispatchEvent(new Event('enquiry-bot-reset'));
     }
@@ -70,21 +119,25 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       <div className="form-row">
         <label>
           Name (required)
-          <input name="name" type="text" autoComplete="name" required maxLength={120} />
+          <input name="name" onChange={handleEdit} type="text" autoComplete="name" required maxLength={120} />
         </label>
         <label>
           Email (required)
-          <input name="email" type="email" autoComplete="email" required maxLength={160} />
+          <input
+            name="email" onChange={handleEdit} type="email" autoComplete="email" required maxLength={160}
+            pattern=".+@.+[.].+" title="Include the full domain after @, for example name@example.com."
+          />
+          <span className="form-note">Example: name@example.com</span>
         </label>
       </div>
       <div className="form-row">
         <label>
           Phone (optional)
-          <input name="phone" type="tel" autoComplete="tel" maxLength={60} />
+          <input name="phone" onChange={handleEdit} type="tel" autoComplete="tel" maxLength={60} />
         </label>
         <label>
           Enquiry type
-          <select name="enquiryType" defaultValue={defaultEnquiryType}>
+          <select name="enquiryType" onChange={handleEdit} defaultValue={defaultEnquiryType}>
             <option>Consultation enquiry</option>
             <option>Aesthetic surgery</option>
             <option>Reconstructive surgery</option>
@@ -96,7 +149,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       <div className="form-message">
         <label htmlFor={messageId}>Message (required)</label>
         <p id={messageHintId} className="form-note">Please include the reason for enquiry and preferred contact method. Do not include urgent medical information.</p>
-        <textarea id={messageId} name="message" rows={5} required maxLength={2000} aria-describedby={messageHintId} />
+        <textarea id={messageId} name="message" onChange={handleEdit} rows={5} required maxLength={2000} aria-describedby={messageHintId} />
       </div>
       <label className="hp-field" aria-hidden="true">
         Leave this field blank

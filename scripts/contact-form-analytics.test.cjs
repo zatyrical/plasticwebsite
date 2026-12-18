@@ -59,39 +59,67 @@ test('analytics exception is contained', () => {
   assert.doesNotThrow(() => tracker({ location, gtag: () => { throw new Error('mock analytics unavailable'); } })(true, { accepted: true }));
 });
 
-async function submit({ responseOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
+async function submit({ editAfterReceipt, initialFields, slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
   const states = [[], [], []];
   const events = [];
   const requests = [];
   let resets = 0;
   let botResets = 0;
   let hook = 0;
-  const browser = { location, gtag: (...args) => { if (analyticsThrows) throw new Error('mock analytics unavailable'); events.push(args); } };
+  const timers = new Map();
+  function advanceWait(phase) {
+    if (slowPhase !== phase) return;
+    for (const [fn, ms] of timers) {
+      assert.equal(ms, 30000);
+      timers.delete(fn);
+      fn();
+    }
+  }
+  const browser = {
+    setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
+    clearTimeout(fn) { timers.delete(fn); },
+    location, gtag: (...args) => { if (analyticsThrows) throw new Error('mock analytics unavailable'); events.push(args); } };
   const analytics = loadModule('app/contactAnalytics.ts', { window: browser });
+  const effects = [];
   const fakeReact = {
-    useEffect: () => {},
+    useEffect: (effect) => effects.push(effect),
     useId: () => 'enquiry-message-test',
-    useState: (initial) => { const index = hook++; return [initial, (value) => states[index].push(value)]; }
+    useState: (initial) => { const index = hook++; return [states[index].at(-1) ?? initial, (value) => states[index].push(value)]; }
   };
   const element = (type, props) => ({ type, props });
   class MockFormData {
-    constructor(form) { this.fields = form.fields; }
+    constructor(form) { this.fields = { ...form.fields }; }
+    get(name) { return this.fields[name] ?? null; }
     entries() { return Object.entries(this.fields)[Symbol.iterator](); }
   }
+  if (missingApi === 'entries' || missingApi === 'get') delete MockFormData.prototype[missingApi];
+  const focused = [];
   const form = {
+    querySelector: selector => ({ focus: () => focused.push(selector) }),
     dispatchEvent: (event) => { if (event.type === 'enquiry-bot-reset') botResets++; },
-    fields: { name: 'Synthetic test', email: 'example@invalid.test', message: 'Mock only', enquiryType: 'Lymphedema / LVA surgery', website: '' },
+    fields: { name: 'Synthetic test', email: 'example@invalid.test', message: 'Mock only', enquiryType: 'Lymphedema / LVA surgery', website: '', ...initialFields },
     reset: () => { resets++; }
   };
+  const missingGlobals = {};
+  if (missingApi === 'fetch') missingGlobals.fetch = undefined;
+  if (missingApi === 'FormData') missingGlobals.FormData = undefined;
+  if (missingApi === 'fromEntries') missingGlobals.Object = Object.assign(Object.create(Object), { fromEntries: undefined });
   const component = loadModule('app/ContactForm.tsx', {
     window: browser,
     FormData: MockFormData,
     Event,
     fetch: async (url, options) => {
       requests.push({ url, options });
+      advanceWait('headers');
       if (networkError) throw new Error('mock network unavailable');
-      return { ok: responseOk, json: async () => { if (invalidJson) throw new Error('mock invalid JSON'); return missingAcknowledgement ? {} : { accepted, error: errorMessage }; } };
-    }
+      return { ok: responseOk, status: responseStatus, json: async () => {
+        advanceWait('body');
+        if (invalidJson) throw new Error('mock invalid JSON');
+        if (missingAcknowledgement) return {};
+        return responseOk ? { ok: acknowledgementOk, accepted, ...extraFields } : { error: errorMessage, ...extraFields };
+      } };
+    },
+    ...missingGlobals
   }, (name) => {
     if (name === 'react') return fakeReact;
     if (name === 'react/jsx-runtime') return { jsx: element, jsxs: element };
@@ -99,13 +127,86 @@ async function submit({ responseOk = true, accepted = true, invalidJson = false,
     if (name === './EnquiryBotCheck') return { __esModule: true, default: 'mock-bot-check' };
     throw new Error(`Unexpected module: ${name}`);
   }).default;
-  const rendered = component({});
-  await rendered.props.onSubmit({ preventDefault: () => {}, currentTarget: form });
-  return { states, events, requests, resets, botResets, formProps: rendered.props };
+  let rendered = component({});
+  if (hydrate) {
+    for (const effect of effects) effect();
+    hook = 0;
+    rendered = component({});
+    const source = rendered.props.children.find(node => node?.props?.name === 'pageUrl');
+    form.fields.pageUrl = source.props.value;
+  }
+  let prevented = false;
+  const pending = rendered.props.onSubmit({ preventDefault: () => { prevented = true; }, currentTarget: form });
+  if (pendingEdit) Object.assign(form.fields, pendingEdit);
+  await pending;
+  if (editAfterReceipt) {
+    hook = 0;
+    const receipt = component({});
+    function findField(node) {
+      if (Array.isArray(node)) return node.map(findField).find(Boolean);
+      if (node?.props?.name === editAfterReceipt) return node.props;
+      if (node?.props) return findField(node.props.children);
+    }
+    const field = findField(receipt.props.children);
+    form.fields[editAfterReceipt] = 'Changed after receipt';
+    field.onChange?.({ target: { name: editAfterReceipt, value: form.fields[editAfterReceipt] } });
+  }
+  assert.equal(timers.size, 0);
+  return { focused, states, events, requests, resets, botResets, prevented, formProps: rendered.props };
 }
 
+for (const [field, value] of [['name', '   '], ['message', '\n \t\n']]) {
+  test('a blank ' + field + ' is corrected before sending or refreshing the security check', async () => {
+    const result = await submit({ initialFields: { [field]: value } });
+    assert.equal(result.prevented, true);
+    assert.equal(result.requests.length, 0);
+    assert.equal(result.botResets, 0);
+    assert.equal(result.resets, 0);
+    assert.equal(result.events.length, 0);
+    assert.deepEqual(result.states[0], ['error']);
+    assert.ok(result.states[1].at(-1).includes(field));
+    assert.deepEqual(result.focused, ['[name="' + field + '"]']);
+  });
+}
+
+test('a padded name and multiline message are checked without rewriting them', async () => {
+  const initialFields = { name: '  Example  ', message: '\n  Line one\nLine two  ' };
+  const result = await submit({ initialFields });
+  assert.equal(result.requests.length, 1);
+  const body = JSON.parse(result.requests[0].options.body);
+  assert.equal(body.name, initialFields.name);
+  assert.equal(body.message, initialFields.message);
+  assert.equal(result.states[0].at(-1), 'sent');
+});
+
+test('hydrated source keeps the procedure path without passing query or fragment to the clinic', async () => {
+  const { requests, formProps } = await submit({ hydrate: true });
+  const source = formProps.children.find(node => node?.props?.name === 'pageUrl');
+  const expected = location.origin + location.pathname;
+  assert.equal(source.props.value, expected);
+  assert.equal(JSON.parse(requests[0].options.body).pageUrl, expected);
+});
+
+test('native email constraint catches a missing domain suffix even without the enhanced handler', async () => {
+  const { formProps } = await submit({ missingApi: 'fetch' });
+  function findEmail(node) {
+    if (Array.isArray(node)) return node.map(findEmail).find(Boolean);
+    if (node?.type === 'input' && node.props.name === 'email') return node.props;
+    if (node?.props) return findEmail(node.props.children);
+  }
+  const email = findEmail(formProps.children);
+  assert.equal(email.type, 'email');
+  assert.equal(email.required, true);
+  assert.match(email.title, /name@example\.com/);
+  // Native type=email allows a single domain label; the clinic endpoint does not.
+  const pattern = new RegExp('^(?:' + email.pattern + ')$', 'u');
+  for (const address of ['name@example', 'first.last@example']) assert.equal(pattern.test(address), false);
+  for (const address of ['name@example.com', 'first.last+tag@sub.example.sg']) assert.equal(pattern.test(address), true);
+});
+
 test('actual form has a native POST fallback with fixed private-data-free receipt URLs', async () => {
-  const { formProps } = await submit();
+  const { formProps, prevented } = await submit();
+  assert.equal(prevented, true);
   assert.equal(formProps.method, 'post');
   assert.equal(formProps.action, '/api/contact');
   const hidden = formProps.children.filter(node => node?.type === 'input' && node.props.type === 'hidden');
@@ -119,6 +220,18 @@ test('actual form has a native POST fallback with fixed private-data-free receip
   }
 });
 
+for (const missingApi of ['fetch', 'FormData', 'entries', 'get', 'fromEntries']) {
+  test('native POST stays available without ' + missingApi, async () => {
+    const result = await submit({ missingApi });
+    assert.equal(result.prevented, false);
+    assert.equal(result.requests.length, 0);
+    assert.equal(result.events.length, 0);
+    assert.equal(result.resets, 0);
+    assert.equal(result.botResets, 0);
+    assert.deepEqual(result.states, [[], [], []]);
+  });
+}
+
 test('actual component retains the accepted receipt when analytics throws', async () => {
   const result = await submit({ analyticsThrows: true });
   assert.deepEqual(result.states[0], ['sending', 'sent']);
@@ -126,6 +239,26 @@ test('actual component retains the accepted receipt when analytics throws', asyn
   assert.equal(result.resets, 1);
   assert.equal(result.requests.length, 1);
   assert.equal(result.botResets, 1);
+});
+
+test('receipt preserves unsent edits without changing the submitted enquiry or sending again', async () => {
+  const edits = { name: 'Corrected', email: 'new@invalid.test', phone: '123', enquiryType: 'Aesthetic surgery', message: 'Later edit' };
+  for (const [field, value] of Object.entries(edits)) {
+    const result = await submit({ pendingEdit: { [field]: value } });
+    assert.equal(result.requests.length, 1);
+    assert.notEqual(JSON.parse(result.requests[0].options.body)[field], value);
+    assert.equal(result.resets, 0, field);
+    assert.equal(result.states[0].at(-1), 'sent');
+    assert.match(result.states[1].at(-1), /changes you made while sending were not sent/i);
+    assert.equal(result.events.length, 1);
+    assert.equal(result.botResets, 1);
+  }
+});
+
+test('a changed hidden field alone does not keep the submitted details on screen', async () => {
+  const result = await submit({ pendingEdit: { pageUrl: 'https://example.invalid/' } });
+  assert.equal(result.resets, 1);
+  assert.match(result.states[1].at(-1), /Your enquiry has been received/);
 });
 
 test('clinic payload retains enquiry category while analytics excludes it', async () => {
@@ -162,11 +295,75 @@ test('unknown successful-response acknowledgement retains fields without receipt
   }
 });
 
+test('conflicting acknowledgements and connection loss do not confirm receipt or encourage resending', async () => {
+  for (const options of [
+    { acknowledgementOk: false }, { acknowledgementOk: 'true' }, { acknowledgementOk: null },
+    { acknowledgementOk: false, accepted: false }, { networkError: true },
+    { extraFields: { error: 'Delivery failed.' } },
+    { accepted: false, extraFields: { error: 'Please submit again.' }, pendingEdit: { message: 'Edited' } }
+  ]) {
+    const result = await submit(options);
+    assert.equal(result.states[0].at(-1), 'error');
+    assert.match(result.states[1].at(-1), /contact the clinic before submitting again/);
+    assert.equal(result.resets, 0);
+    assert.equal(result.events.length, 0);
+    assert.equal(result.requests.length, 1);
+    assert.equal(result.botResets, 1);
+  }
+});
+
 test('delivery and network failures retain fields and emit no lead', async () => {
   for (const options of [{ responseOk: false }, { networkError: true }]) {
     const result = await submit(options);
     assert.equal(result.events.length, 0);
     assert.equal(result.states[0].at(-1), 'error');
+    assert.equal(result.resets, 0);
+  }
+});
+
+test('unreadable failure keeps edits and cautions before another submission', async () => {
+  for (const options of [
+    { invalidJson: true }, { missingAcknowledgement: true },
+    ...['   ', { message: 'Unavailable' }, ['Unavailable'], 'x'.repeat(401)].map(errorMessage => ({ errorMessage }))
+  ]) {
+    const result = await submit({ responseOk: false, pendingEdit: { message: 'Edited' }, ...options });
+    assert.equal(result.states[0].at(-1), 'error');
+    assert.match(result.states[1].at(-1), /could not confirm that your enquiry was sent/);
+    assert.match(result.states[1].at(-1), /contact the clinic before submitting again/);
+    assert.equal(result.resets, 0);
+    assert.equal(result.botResets, 1);
+    assert.equal(result.requests.length, 1);
+    assert.equal(result.events.length, 0);
+  }
+});
+
+test('ambiguous failures never invite a duplicate submission even with a short error', async () => {
+  for (const [responseStatus, errorMessage, extraFields] of [
+    [500, 'Retry now.'], [502, 'Please send again.'], [503, 'Service unavailable. Please retry.'],
+    [409, 'Try again.'], [422, 'Please submit again.', { accepted: true }], [400, 'Retry.', { ok: true }]
+  ]) {
+    const result = await submit({ responseOk: false, responseStatus, errorMessage, extraFields, pendingEdit: { message: 'Edited' } });
+    assert.match(result.states[1].at(-1), /contact the clinic before submitting again/);
+    assert.equal(result.states[0].at(-1), 'error');
+    assert.equal(result.requests.length, 1);
+    assert.equal(result.events.length, 0);
+    assert.equal(result.resets, 0);
+    assert.equal(result.botResets, 1);
+  }
+});
+
+test('validation, duplicate and security instructions still reach the visitor', async () => {
+  for (const [responseStatus, errorMessage] of [
+    [400, 'Please provide a valid email address.'],
+    [409, 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.'],
+    [422, 'Please complete the security check before submitting your enquiry.'],
+    [429, 'Too many enquiries were submitted recently. Please wait 15 minutes or contact the clinic directly.'],
+    [503, 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.']
+  ]) {
+    const result = await submit({ responseOk: false, responseStatus, errorMessage });
+    assert.equal(result.states[1].at(-1), errorMessage);
+    assert.equal(result.requests.length, 1);
+    assert.equal(result.events.length, 0);
     assert.equal(result.resets, 0);
   }
 });
@@ -215,4 +412,40 @@ test('unconfirmed receipt cautions before resubmission; unknown route cannot cla
   assert.match(text, /contact the clinic before submitting again/);
   assert.doesNotMatch(text, /accepted by the enquiry service|Thank you for your enquiry/);
   await assert.rejects(receipt.default({ params: Promise.resolve({ status: 'unknown' }) }), /mock 404/);
+});
+
+test('slow confirmation gives a contact option and leaves the original request in control', async () => {
+  for (const slowPhase of ['headers', 'body']) {
+    const lateError = slowPhase === 'headers';
+    const result = await submit({ slowPhase, networkError: lateError, pendingEdit: { message: 'Edited while waiting' } });
+    assert.equal(result.requests.length, 1);
+    assert.equal(result.resets, 0);
+    assert.equal(result.botResets, 1);
+    assert.deepEqual(result.states[0], ['sending', lateError ? 'error' : 'sent']);
+    const messages = result.states[1];
+    assert.match(messages[0], /Please wait/);
+    assert.match(messages[1], /still waiting.*do not send.*contact Astrid/i);
+    assert.match(messages[2], lateError ? /could not confirm/ : /original enquiry was received.*were not sent/);
+    assert.equal(result.events.length, lateError ? 0 : 1);
+  }
+});
+
+test('editing after receipt distinguishes unsent changes without submitting again', async () => {
+  for (const editAfterReceipt of ['name', 'email', 'phone', 'enquiryType', 'message']) {
+    const result = await submit({ editAfterReceipt });
+    assert.match(result.states[1].at(-1), /previous enquiry was received.*not been sent/i);
+    assert.equal(result.states[0].at(-1), 'idle');
+    assert.equal(result.requests.length, 1);
+    assert.equal(result.events.length, 1);
+    assert.equal(result.resets, 1);
+    assert.equal(result.botResets, 1);
+  }
+});
+
+test('editing after a connection failure preserves the check-first advice', async () => {
+  const result = await submit({ networkError: true, editAfterReceipt: 'message' });
+  assert.equal(result.states[0].at(-1), 'error');
+  assert.match(result.states[1].at(-1), /contact the clinic before submitting again/i);
+  assert.equal(result.requests.length, 1);
+  assert.equal(result.events.length, 0);
 });
