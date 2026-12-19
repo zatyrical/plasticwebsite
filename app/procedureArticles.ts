@@ -145,7 +145,7 @@ export const procedureArticles: Record<string, ProcedureArticle> = {
       {
         id: 'risks',
         heading: 'Risks and limitations',
-        paragraphs: ['Risks include bleeding, infection, fluid collection, contour irregularity, asymmetry, altered sensation, skin laxity, scarring, pigmentation change, delayed healing, anaesthetic risks and need for revision surgery. Liposuction cannot assure a particular body shape and does not replace weight management.', 'Patients should seek prompt medical advice if they develop concerning symptoms after surgery such as increasing pain, shortness of breath, chest pain, fever, spreading redness, one-sided leg swelling or sudden deterioration.']
+        paragraphs: ['Risks include bleeding, infection, fluid collection, contour irregularity, asymmetry, altered sensation, skin laxity, scarring, pigmentation change, delayed healing, anaesthetic risks and need for revision surgery. Liposuction cannot assure a particular body shape and does not replace weight management.', 'In Singapore, call 995 immediately if you develop shortness of breath or chest pain after surgery. Patients should seek prompt medical advice if they develop other concerning symptoms after surgery such as increasing pain, fever, spreading redness, one-sided leg swelling or sudden deterioration.']
       },
       {
         id: 'questions',
@@ -255,7 +255,7 @@ export const procedureArticles: Record<string, ProcedureArticle> = {
       {
         id: 'risks',
         heading: 'Risks and limitations',
-        paragraphs: ['Risks include bleeding, haematoma, infection, seroma, wound breakdown, delayed healing, skin or umbilical circulation problems, visible or widened scars, dog-ears, asymmetry, altered sensation, contour irregularity, recurrent laxity, venous thromboembolism, anaesthetic risks and need for revision surgery.', 'Smoking, diabetes, high BMI, unstable weight, poor nutrition, previous scars and extensive combination surgery may increase risk. Patients should seek prompt medical advice after surgery if they develop increasing pain, fever, spreading redness, sudden swelling, shortness of breath, chest pain, calf pain or sudden deterioration.']
+        paragraphs: ['Risks include bleeding, haematoma, infection, seroma, wound breakdown, delayed healing, skin or umbilical circulation problems, visible or widened scars, dog-ears, asymmetry, altered sensation, contour irregularity, recurrent laxity, venous thromboembolism, anaesthetic risks and need for revision surgery.', 'Smoking, diabetes, high BMI, unstable weight, poor nutrition, previous scars and extensive combination surgery may increase risk. In Singapore, call 995 immediately if you develop shortness of breath or chest pain after surgery. Patients should seek prompt medical advice after surgery if they develop increasing pain, fever, spreading redness, sudden swelling, calf pain or sudden deterioration.']
       },
       {
         id: 'questions',
@@ -454,7 +454,7 @@ export const procedureArticles: Record<string, ProcedureArticle> = {
       {
         id: 'risks',
         heading: 'Risks and limitations',
-        paragraphs: ['Risks include bleeding, infection, haematoma, wound healing problems, visible scars, asymmetry, altered nipple or skin sensation, implant malposition, capsular contracture, implant rupture, rippling, need for revision surgery and anaesthetic risks. Outcomes vary and cannot be promised in advance.', 'Patients should seek medical advice promptly after surgery if they develop rapidly increasing swelling, severe one-sided pain, fever, spreading redness, shortness of breath, chest pain, fainting or sudden deterioration.']
+        paragraphs: ['Risks include bleeding, infection, haematoma, wound healing problems, visible scars, asymmetry, altered nipple or skin sensation, implant malposition, capsular contracture, implant rupture, rippling, need for revision surgery and anaesthetic risks. Outcomes vary and cannot be promised in advance.', 'In Singapore, call 995 immediately if you develop shortness of breath, chest pain or fainting after surgery. Patients should seek medical advice promptly after surgery if they develop rapidly increasing swelling, severe one-sided pain, fever, spreading redness or sudden deterioration.']
       },
       {
         id: 'questions',
@@ -525,7 +525,7 @@ export const procedureArticles: Record<string, ProcedureArticle> = {
       {
         id: 'rapid-recovery-augmentation',
         heading: '24-hour rapid recovery breast augmentation',
-        paragraphs: ['For selected breast augmentation patients, Dr Sun may discuss a 24-hour rapid recovery approach based on principles taught by Dr William Adams, from whom Dr Sun learnt directly during aesthetic breast surgery training.', 'The concept combines careful tissue handling, precise implant-pocket planning, bloodless dissection where possible, appropriate implant selection and a strict post-surgery activity protocol. The aim is to reduce unnecessary downtime while still respecting surgical safety and individual healing.', 'Under this type of protocol, suitable patients may be encouraged to move early, use their arms in a controlled way, go out for dinner on the same day, and wash their hair on the same night. These examples are not fixed recovery expectations for every patient; they depend on the operation performed, anaesthesia recovery, pain control, bleeding risk, patient confidence and the surgeon’s specific instructions.', 'Patients should follow the prescribed recovery protocol closely and seek medical advice promptly for concerning symptoms such as increasing pain, marked swelling, fever, spreading redness, shortness of breath or sudden deterioration.']
+        paragraphs: ['For selected breast augmentation patients, Dr Sun may discuss a 24-hour rapid recovery approach based on principles taught by Dr William Adams, from whom Dr Sun learnt directly during aesthetic breast surgery training.', 'The concept combines careful tissue handling, precise implant-pocket planning, bloodless dissection where possible, appropriate implant selection and a strict post-surgery activity protocol. The aim is to reduce unnecessary downtime while still respecting surgical safety and individual healing.', 'Under this type of protocol, suitable patients may be encouraged to move early, use their arms in a controlled way, go out for dinner on the same day, and wash their hair on the same night. These examples are not fixed recovery expectations for every patient; they depend on the operation performed, anaesthesia recovery, pain control, bleeding risk, patient confidence and the surgeon’s specific instructions.', 'In Singapore, call 995 immediately if you develop shortness of breath after surgery. Patients should follow the prescribed recovery protocol closely and seek medical advice promptly for other concerning symptoms such as increasing pain, marked swelling, fever, spreading redness or sudden deterioration.']
       },
       {
         id: 'lift-reduction',
@@ -876,7 +876,7 @@ export const procedureArticles: Record<string, ProcedureArticle> = {
       {
         id: 'safety',
         heading: 'Safety and medical planning',
-        paragraphs: ['Safety planning includes review of blood pressure, bleeding risk, smoking or nicotine exposure, diabetes, medications, supplements and previous procedures. Some patients may need optimisation before elective surgery.', 'Patients should seek prompt medical attention after surgery if they develop rapidly increasing swelling, severe pain, shortness of breath, fever, spreading redness, wound concerns, facial weakness or sudden deterioration.']
+        paragraphs: ['Safety planning includes review of blood pressure, bleeding risk, smoking or nicotine exposure, diabetes, medications, supplements and previous procedures. Some patients may need optimisation before elective surgery.', 'In Singapore, call 995 immediately if you develop shortness of breath after surgery. Patients should seek prompt medical attention after surgery if they develop rapidly increasing swelling, severe pain, fever, spreading redness, wound concerns, facial weakness or sudden deterioration.']
       },
       {
         id: 'risks',
