@@ -619,7 +619,7 @@ export const procedureArticles: Record<string, ProcedureArticle> = {
       {
         id: 'goals',
         heading: 'Common concerns in Asian nose surgery',
-        paragraphs: ['The requested change is often described in simple terms, but the surgical issue may involve several structures. Bridge height, radix shape, tip projection, nostril show, alar width, columella support and nasal airway should be assessed together.'],
+        paragraphs: ['The requested change is often described in simple terms, but the surgical issue may involve several structures. Bridge height, radix shape, tip projection, nostril show, alar width, columella support and nasal airway should be assessed together.', 'Alar base reduction (also called alarplasty) aims to address width at the base of the nose or outward flare at the sides of the nostrils. Base width and flare are different findings, and changes in nasal tip projection can also affect the appearance of the nostrils. At consultation, discuss which part of the nose accounts for your concern, whether a limited procedure would be appropriate, where any scars might sit and how nasal breathing would be protected.'],
         items: ['low or underprojected bridge', 'poor tip projection or definition', 'wide or flared nostrils', 'short nose appearance or poor support', 'asymmetry after previous surgery or fillers', 'airway concerns from septal deviation or structural narrowing']
       },
       {
