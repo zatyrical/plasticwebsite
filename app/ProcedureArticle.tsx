@@ -548,6 +548,9 @@ export default function ProcedureArticlePage({ article }: Props) {
                 {article.slug === 'asian-rhinoplasty-singapore' && section.id === 'materials' ? (
                   <p>For a focused discussion of cartilage harvest, donor-site scars and alternatives, read the <Link href="/rib-rhinoplasty-singapore">rib cartilage rhinoplasty guide</Link>.</p>
                 ) : null}
+                {article.slug === 'asian-rhinoplasty-singapore' && section.id === 'goals' ? (
+                  <p>Further reading: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7159929/">Rhinoplasty nasal assessment review (Brito et al., 2020)</a>.</p>
+                ) : null}
                 {article.slug === 'asian-rhinoplasty-singapore' && section.id === 'assessment' ? (
                   <p>If you have diagnosed obstructive sleep apnoea, ask how it affects your surgical plan and how to manage any CPAP treatment during recovery. The <a href="https://aao-hnsfjournals.onlinelibrary.wiley.com/doi/10.1177/0194599816683153">AAO-HNSF rhinoplasty guideline</a> explains why this discussion matters.</p>
                 ) : null}
