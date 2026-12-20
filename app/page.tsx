@@ -282,8 +282,8 @@ export default function Home() {
                 Singapore 238859
               </address>
               <p><strong>Clinic telephone</strong><br /><a href="tel:+6569700730">+65 6970 0730</a></p>
-              <p><strong>Clinic hours</strong><br />Monday–Friday: 9am–5pm<br />Saturday: 9am–12:30pm<br />Sunday: Closed</p>
-              <p>Consultations are by appointment. Please confirm Dr Sun’s availability and public holiday hours with the clinic before visiting.</p>
+              <p><strong>Clinic hours</strong><br />Monday–Friday: 9am–5pm<br />Saturday: 9am–12:30pm<br />Sunday and public holidays: Closed</p>
+              <p>Consultations are by appointment. Please confirm Dr Sun’s availability with the clinic before visiting.</p>
               <div className="hero-actions">
                 <a className="btn btn-primary" href="tel:+6569700730">Call the clinic</a>
                 <a className="btn btn-ghost" href="https://wa.me/6587649219" target="_blank" rel="noreferrer">WhatsApp Astrid</a>
