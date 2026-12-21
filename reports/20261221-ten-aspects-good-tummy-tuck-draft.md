@@ -26,7 +26,7 @@ Healing also depends on individual scar tendency, circulation and other factors.
 
 ### 3. Shape the abdominal wall as well as the skin
 
-After pregnancy or substantial changes in weight, the abdominal wall can be lax, and the two rectus muscles may separate (diastasis recti). Where appropriate, tightening the fascia — the strong supporting tissue over the rectus muscles — using sutures (called plication) may improve abdominal wall contour and help define the waist.
+After pregnancy or substantial changes in weight, the abdominal wall can be lax, and the two rectus muscles may separate (diastasis recti). When plication is appropriate, I use barbed sutures placed vertically to tighten the fascia — the strong supporting tissue over the rectus muscles. This is called rectus fascia plication and may improve the abdominal wall contour and help define the waist.
 
 This is an internal correction, distinct from removing skin or superficial fat. The amount and pattern of plication must suit the individual anatomy; more tightening is not necessarily better. A suspected hernia needs appropriate assessment and may change the surgical plan.
 
@@ -85,7 +85,7 @@ If you are considering abdominoplasty, the [main tummy tuck guide](https://www.d
 Original clinician source: Dr Sun's ten dictated points, 21 Dec 2026, recorded in issue #7 reservation #7903326825. The original numbering and meaning remain intact, with clinical qualifications and no outcomes, price, indication for an individual patient, or guarantee invented. Draft first-person voice is derived from his design priorities, not a claim that he performs every adjunct.
 
 **Confirm before release:** 
-1. Point 3 — interpreted the dictation “nrectus fascia location” as **rectus fascia plication**. Confirm whether the intended wording includes a specific plication vector or pattern; do not invent one.
+1. Point 3 — CLINICAL INPUT COMPLETE: Dr Sun confirmed his own technique: “I use barbed sutures vertically to tighten the fascia of the abdomen”. The patient-facing paragraph now names vertical barbed-suture rectus fascia plication, retaining individualised suitability and limits. No particular suture material, brand, number of layers, or outcome comparison is asserted.
 2. Point 5 — CLINICAL INPUT RECEIVED: Dr Sun clarified that rib remodelling when performed correctly can be safe, using a piezotome and controlled greenstick fracture with the X-car technique. Updated using published RibXcar nomenclature and technique, qualified short-term safety evidence, and separate applicability, risks and long-term evidence limitations. No blanket safety promise or unconfirmed statement of practice availability.
 3. Point 7 — CLINICAL INPUT COMPLETE: Dr Sun identified the sub-Scarpa fat and explicitly accepted the draft explanation. Retain the qualified surgical rationale about circulatory demand without claiming excision universally increases perfusion. Avoid the jargon “parasitic fat”; name the plane directly.
 4. Point 8/9 — vertical recessed umbilicus and linea alba/semilunaris emphasis kept as aesthetic preferences, conditional on anatomy and blood supply. Confirm final personal-voice phrasing. The source literature describes individual techniques, not all patients or a validated universal ten-point score.
