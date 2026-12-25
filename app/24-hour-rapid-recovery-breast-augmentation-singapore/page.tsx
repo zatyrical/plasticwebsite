@@ -151,8 +151,10 @@ export default function RapidRecoveryBreastAugmentationPage() {
                   <li><a href="#patient-selection">Who may be suitable</a></li>
                   <li><a href="#pain-relief">Pain relief at home</a></li>
                   <li><a href="#day-of-surgery">Same-day activity</a></li>
+                  <li><a href="#driving">When can I drive again?</a></li>
                   <li><a href="#return-to-exercise">Return to exercise at around six weeks</a></li>
                   <li><a href="#not-a-promise">Why it is not a fixed timeline</a></li>
+                  <li><a href="#urgent-advice">When to seek urgent medical advice</a></li>
                   <li><a href="#faq">FAQs</a></li>
                 </ul>
               </nav>
@@ -268,7 +270,7 @@ export default function RapidRecoveryBreastAugmentationPage() {
               <h2>Why early controlled movement may be encouraged</h2>
               <p>Older breast augmentation recovery advice often emphasised prolonged rest and limited arm movement. In selected rapid recovery protocols, early controlled movement may be encouraged to reduce stiffness and help patients return to light routine activities sooner.</p>
               <p>In Dr Sun’s practice, some patients have felt well enough to wash their hair or go out for dinner on the evening of surgery. Follow your discharge instructions and arrange for an adult to accompany you if you go out.</p>
-              <h3>When can I drive again?</h3>
+              <h3 id="driving">When can I drive again?</h3>
               <p>Driving may be possible the next day if at least 24 hours have passed after general anaesthesia or sedation, your surgical team has cleared you, you are off sedating medicines and you can steer and make an emergency stop comfortably. See <a href="https://www.skh.com.sg/ward-stay/admissions/what-to-do-before-surgery">Sengkang General Hospital’s day surgery guidance</a> for general anaesthesia precautions.</p>
               <p>This does not mean heavy lifting, gym exercise, contact sports or ignoring pain. The difference is between controlled normal-use movement and strenuous activity. Patients should follow the exact protocol given by their surgeon because instructions may differ based on implant plane, incision, bleeding risk and whether any additional procedure was performed.</p>
             </section>
@@ -281,6 +283,7 @@ export default function RapidRecoveryBreastAugmentationPage() {
             <section id="not-a-promise">
               <h2>Why “24-hour recovery” should not be treated as a fixed timeline</h2>
               <p>The phrase is easy to misunderstand. Recovery still depends on patient anatomy, implant choice, surgical complexity, anaesthesia recovery, pain threshold, bleeding risk, nausea, confidence with movement and individual healing biology.</p>
+              <h3 id="urgent-advice">When to seek urgent medical advice</h3>
               <p>Patients should seek medical advice urgently if they develop concerning symptoms after breast augmentation such as rapidly increasing swelling, severe one-sided pain, fever, spreading redness, shortness of breath, chest pain, fainting or sudden deterioration.</p>
               <p>Further patient information: <a href="https://www.saps.org.sg/breast-augmentation">Singapore Association of Plastic Surgeons: general breast augmentation information</a>, <a href="https://www.plasticsurgery.org/cosmetic-procedures/breast-augmentation/recovery">ASPS breast augmentation recovery guidance</a>, <a href="https://www.plasticsurgery.org/cosmetic-procedures/breast-augmentation/safety">ASPS risks and safety information</a>, and the <a href="https://www.fda.gov/medical-devices/implants-and-prosthetics/breast-implants">FDA breast implant information hub</a>. These general resources do not establish that a particular rapid recovery protocol is suitable for you.</p>
             </section>
