@@ -27,7 +27,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
   function handleEdit() {
     if (status !== 'sent') return;
     setStatus('idle');
-    setMessage('Your previous enquiry was received. These changes have not been sent. To update that enquiry, please contact the clinic.');
+    setMessage('Your previous enquiry was received. This is not an appointment confirmation. These changes have not been sent. To update that enquiry, please contact the clinic.');
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -84,8 +84,8 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
         if (!edited) form.reset();
         setStatus('sent');
         setMessage(edited
-          ? 'Your original enquiry was received. Changes you made while sending were not sent. Please contact the clinic to update your details.'
-          : 'Thank you. Your enquiry has been received. The clinic team will respond through the contact details provided.');
+          ? 'Your original enquiry was received. This is not an appointment confirmation. Changes you made while sending were not sent. Please contact the clinic to update your details.'
+          : 'Thank you. Your enquiry has been received. This is not an appointment confirmation. The clinic team will respond through the contact details provided.');
         trackAcceptedEnquiry(response.ok, data);
         return;
       }
