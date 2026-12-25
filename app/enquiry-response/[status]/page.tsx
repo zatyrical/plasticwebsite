@@ -32,7 +32,11 @@ export default async function EnquiryResponsePage({ params }: { params: Promise<
       <section className="section article-content">
         <div className="container article-narrow">
           {received ? <p>The clinic team will respond using the contact details provided. If you opened this page directly without submitting the form, no enquiry has been sent.</p> : null}
-          <p>For non-urgent enquiries, you can <a href="https://wa.me/6587649219" target="_blank" rel="noreferrer">message Astrid on WhatsApp</a> or <a href="https://www.astridplasticsurgery.com/contact-us/" target="_blank" rel="noreferrer">use Astrid Plastic Surgery’s contact form</a>.</p>
+          {received ? (
+            <p>For non-urgent enquiries, you can <a href="https://wa.me/6587649219" target="_blank" rel="noreferrer">message Astrid on WhatsApp</a> or <a href="https://www.astridplasticsurgery.com/contact-us/" target="_blank" rel="noreferrer">use Astrid Plastic Surgery’s contact form</a>.</p>
+          ) : (
+            <p>For non-urgent enquiries, <a href="tel:+6569700730">call the clinic on +65 6970 0730</a> or <a href="https://wa.me/6587649219" target="_blank" rel="noreferrer">message Astrid on WhatsApp</a> to check whether your enquiry arrived.</p>
+          )}
           <p><Link href="/#contact">Return to the contact section</Link></p>
         </div>
       </section>
