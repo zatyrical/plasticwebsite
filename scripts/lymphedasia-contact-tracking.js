@@ -37,7 +37,7 @@
       // Keep the original receipt distinct from new text. Announce only once.
       if (!sent || laterEditShown || editableFields.indexOf(event.target.name) === -1) return;
       laterEditShown = true;
-      show('Your previous enquiry was received. These changes have not been sent. Please contact Astrid using the links below to update your details.', 'sent');
+      show('Your previous enquiry was received. This is not an appointment confirmation. These changes have not been sent. Please contact Astrid using the links below to update your details.', 'sent');
     }
     form.addEventListener('input', noteLaterEdit);
     form.addEventListener('change', noteLaterEdit);
@@ -98,10 +98,10 @@
           return current[field] !== payload[field];
         });
         if (edited) {
-          show('Your original enquiry was received. Changes you made while sending were not sent. Please contact Astrid using the links below to update your details.', 'sent');
+          show('Your original enquiry was received. This is not an appointment confirmation. Changes you made while sending were not sent. Please contact Astrid using the links below to update your details.', 'sent');
         } else {
           form.reset();
-          show('Thank you. Your enquiry has been received. The clinic team will respond through the contact details provided.', 'sent');
+          show('Thank you. Your enquiry has been received. This is not an appointment confirmation. The clinic team will respond through the contact details provided.', 'sent');
         }
         if (result.accepted === true) track('generate_lead', 'lymphedasia_contact_form');
       } catch (_) {
