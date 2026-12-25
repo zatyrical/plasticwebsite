@@ -163,7 +163,10 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
         {status === 'sending' ? 'Sending…' : 'Submit enquiry'}
       </button>
       <p role="status" aria-atomic="true" className={`form-status ${status}`}>{message}</p>
-      <p className="form-note">For non-urgent private consultation enquiries, you may also <a href="https://wa.me/6587649219" target="_blank" rel="noreferrer">message Astrid on WhatsApp</a> or <a href="https://www.astridplasticsurgery.com/contact-us/" target="_blank" rel="noreferrer">use Astrid Plastic Surgery’s contact form</a>.</p>
+      <p className="form-note">
+        To check whether your enquiry arrived or update your details, <a href="tel:+6569700730">call the clinic on +65 6970 0730</a> or <a href="https://wa.me/6587649219" target="_blank" rel="noreferrer">message Astrid on WhatsApp</a>.
+      </p>
+      <p className="form-note">For a new non-urgent private consultation enquiry, you can also <a href="https://www.astridplasticsurgery.com/contact-us/" target="_blank" rel="noreferrer">use Astrid Plastic Surgery’s contact form</a>.</p>
       <p className="form-note">This form is for non-urgent enquiries only. It does not establish a doctor-patient relationship until a consultation has taken place.</p>
     </form>
   );
