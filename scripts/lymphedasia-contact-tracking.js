@@ -3,13 +3,19 @@
   'use strict';
   function initialise() {
     var form = document.getElementById('la-contact-form');
-    if (!form || form.dataset.enquiryTracking === 'ready' || !window.fetch || !window.FormData) return;
+    if (!form || form.dataset.enquiryTracking === 'ready') return;
+    // Keep native POST if the enhanced handler cannot validate or build the request.
+    if (typeof window.fetch !== 'function' || typeof window.FormData !== 'function' ||
+        typeof window.FormData.prototype.entries !== 'function' || typeof Object.fromEntries !== 'function' ||
+        typeof form.reportValidity !== 'function') return;
     var button = form.querySelector('button[type="submit"]');
     var status = document.getElementById('la-form-status');
     if (!button || !status) return;
     form.dataset.enquiryTracking = 'ready';
     var sending = false;
     var sent = false;
+    var editableFields = ['name', 'email', 'phone', 'enquiryType', 'message'];
+    var laterEditShown = false;
     function track(name, method) {
       try {
         if (typeof window.gtag === 'function') window.gtag('event', name, {
@@ -27,15 +33,56 @@
       status.className = 'la-form-status ' + state;
       status.hidden = false;
     }
+    var invalidField = null;
+    var previousHelp = null;
+    function clearFieldError() {
+      if (!invalidField) return;
+      invalidField.removeAttribute('aria-invalid');
+      if (previousHelp === null) invalidField.removeAttribute('aria-describedby');
+      else invalidField.setAttribute('aria-describedby', previousHelp);
+      invalidField = null;
+      status.hidden = true;
+      status.textContent = '';
+    }
+    function handleEdit(event) {
+      // Editing must never clear a delivery or security warning.
+      if (invalidField === event.target && event.target.value.trim()) clearFieldError();
+      // Keep the original receipt distinct from new text. Announce only once.
+      if (!sent || laterEditShown || editableFields.indexOf(event.target.name) === -1) return;
+      laterEditShown = true;
+      show('Your previous enquiry was received. This is not an appointment confirmation. These changes have not been sent. Please contact Astrid using the links below to update your details.', 'sent');
+    }
+    form.addEventListener('input', handleEdit);
+    form.addEventListener('change', handleEdit);
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
       if (sending || sent || !form.reportValidity()) return;
       var payload = Object.fromEntries(new FormData(form).entries());
       if (String(payload.website || '').trim()) return;
+      // Native required accepts whitespace; the clinic trims these fields before validation.
+      var blank = !String(payload.name || '').trim() ? 'name' :
+        !String(payload.message || '').trim() ? 'message' : null;
+      clearFieldError();
+      if (blank) {
+        show(blank === 'name' ? 'Please enter your name.' : 'Please enter your enquiry message.', 'error');
+        var field = form.querySelector('[name="' + blank + '"]');
+        if (field) {
+          invalidField = field;
+          previousHelp = field.getAttribute('aria-describedby');
+          field.setAttribute('aria-invalid', 'true');
+          field.setAttribute('aria-describedby', previousHelp ? previousHelp + ' ' + status.id : status.id);
+          field.focus();
+        }
+        return;
+      }
       sending = true;
       button.disabled = true;
       button.textContent = 'Sending…';
       show('Sending your enquiry…', 'sending');
+      // A slow connection is not a delivery failure. Keep waiting for the original receipt.
+      var waitNotice = window.setTimeout(function () {
+        show('We are still waiting for confirmation. Please do not send the form again. You can contact Astrid using the links below to check whether your enquiry arrived.', 'sending');
+      }, 30000);
       try {
         var response = await window.fetch(form.action, {
           method: 'POST',
@@ -43,22 +90,49 @@
           body: JSON.stringify(payload)
         });
         var result = await response.json().catch(function () { return null; });
-        if (!response.ok && [400, 403, 409, 413, 422, 429].indexOf(response.status) !== -1 &&
-            result && typeof result.error === 'string' && result.error.trim() && 400 >= result.error.length) {
+        // An error and an acknowledgement together cannot establish delivery either way.
+        var errorOnly = result && typeof result.error === 'string' && Object.keys(result).length === 1;
+        // Only this exact error-only response confirms non-delivery. Other 5xx replies are uncertain.
+        if (!response.ok && response.status === 503 && errorOnly &&
+            result.error === 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.') {
+          show('The security check could not be verified. No enquiry was sent. Your details are still here. Please try a fresh check or contact Astrid using the links below.', 'error');
+          return;
+        }
+        // A conflict may follow a prior submission. Only relay the clinic's duplicate notice.
+        var duplicate = response.status === 409 && errorOnly &&
+          result.error === 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.';
+        var validation = [400, 403, 413, 422, 429].indexOf(response.status) !== -1;
+        if (!response.ok && errorOnly && (duplicate || validation) && result.error.trim() && 400 >= result.error.length) {
           show(result.error.trim() + ' Your details are still here. You can also contact Astrid using the links below.', 'error');
           return;
         }
-        if (!response.ok || !result || result.ok !== true || typeof result.accepted !== 'boolean') {
+        if (!response.ok || !result || result.ok !== true || typeof result.accepted !== 'boolean' ||
+            Object.prototype.hasOwnProperty.call(result, 'error')) {
           show('We could not confirm that your enquiry was sent. Your details are still here. Please contact Astrid using the links below before submitting again.', 'error');
           return;
         }
         sent = true;
-        form.reset();
-        show('Thank you. Your enquiry has been received. The clinic team will respond through the contact details provided.', 'sent');
+        // Compare only editable fields. Hidden values can change during delivery.
+        var current = Object.fromEntries(new FormData(form).entries());
+        var edited = editableFields.some(function (field) {
+          return current[field] !== payload[field];
+        });
+        if (edited) {
+          show('Your original enquiry was received. This is not an appointment confirmation. Changes you made while sending were not sent. Please contact Astrid using the links below to update your details.', 'sent');
+        } else {
+          form.reset();
+          show('Thank you. Your enquiry has been received. This is not an appointment confirmation. The clinic team will respond through the contact details provided.', 'sent');
+        }
         if (result.accepted === true) track('generate_lead', 'lymphedasia_contact_form');
       } catch (_) {
         show('We could not confirm that your enquiry was sent. Your details are still here. Please contact Astrid using the links below before submitting again.', 'error');
       } finally {
+        window.clearTimeout(waitNotice);
+        // A locked receipt needs no further challenge. Keep the reset for every outcome.
+        if (sent) {
+          var check = form.querySelector('[data-enquiry-bot-check]');
+          if (check) check.hidden = true;
+        }
         form.dispatchEvent(new Event('enquiry-bot-reset'));
         sending = false;
         button.disabled = sent;
