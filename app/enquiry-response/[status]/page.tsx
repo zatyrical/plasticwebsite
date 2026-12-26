@@ -23,17 +23,21 @@ export default async function EnquiryResponsePage({ params }: { params: Promise<
     <main className="article-page">
       <section className="article-hero">
         <div className="container article-narrow">
-          <h1>{received ? 'Thank you for your enquiry' : 'Sending could not be confirmed'}</h1>
+          <h1>{received ? 'Enquiry status' : 'Sending could not be confirmed'}</h1>
           <p className="lead">{received
-            ? 'Your submission has been accepted by the enquiry service. This is not an appointment confirmation.'
+            ? 'If the form sent you here, your message was accepted by the enquiry service. This is not an appointment confirmation.'
             : 'We could not confirm that your enquiry was sent. Please contact the clinic before submitting again.'}</p>
         </div>
       </section>
       <section className="section article-content">
         <div className="container article-narrow">
-          {received ? <p>The clinic team will respond using the contact details provided. If you opened this page directly without submitting the form, no enquiry has been sent.</p> : null}
           {received ? (
-            <p>For non-urgent enquiries, you can <a href="https://wa.me/6587649219" target="_blank" rel="noreferrer">message Astrid on WhatsApp</a> or <a href="https://www.astridplasticsurgery.com/contact-us/" target="_blank" rel="noreferrer">use Astrid Plastic Surgery’s contact form</a>.</p>
+            <div>
+              <p>If you opened this page directly without submitting the form, no enquiry has been sent.</p>
+              <p>After you submit an enquiry, the clinic team will respond using the contact details you provided.</p>
+              <p>To update those details, <a href="tel:+6569700730">call the clinic on +65 6970 0730</a> or <a href="https://wa.me/6587649219" target="_blank" rel="noreferrer">message Astrid on WhatsApp</a>.</p>
+              <p>For a new non-urgent enquiry, you can <a href="https://www.astridplasticsurgery.com/contact-us/" target="_blank" rel="noreferrer">use Astrid Plastic Surgery’s contact form</a>.</p>
+            </div>
           ) : (
             <p>For non-urgent enquiries, <a href="tel:+6569700730">call the clinic on +65 6970 0730</a> or <a href="https://wa.me/6587649219" target="_blank" rel="noreferrer">message Astrid on WhatsApp</a> to check whether your enquiry arrived.</p>
           )}
