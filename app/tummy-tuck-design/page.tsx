@@ -84,7 +84,7 @@ export default function TummyTuckDesignPage() {
           </section>
           <section id="waist">
             <h2>5. Refine waist shape according to the underlying anatomy</h2>
-            <p>A narrower-looking waist depends on several different structures: the abdominal wall, the amount and distribution of subcutaneous fat and the skeletal framework. When suitable, liposuction around the flanks can help refine the waist and complement abdominal wall shaping.</p>
+            <p>A narrower-looking waist depends on several different structures: the abdominal wall, the amount and distribution of subcutaneous fat and the skeletal framework. When suitable, <Link href="/body-contouring-liposuction-singapore#areas">liposuction around the flanks</Link> can help refine the waist and complement abdominal wall shaping.</p>
             <p>Rib remodelling is a separate skeletal contouring procedure that may be considered in selected patients. The RibXcar technique uses a piezotome (an ultrasonic bone-cutting instrument) to create a controlled greenstick fracture, or partial break, so the rib can be reshaped inwards without removing it. Published series suggest that this can be performed safely with careful patient selection and appropriate technique, although the long-term evidence remains limited. Rib remodelling is not a routine or necessary part of a tummy tuck, and its own risks, suitability and alternatives need separate discussion. The goal is to work with a person&apos;s anatomy rather than promise a particular waist measurement.</p>
           </section>
           <section id="mons-pubis">
