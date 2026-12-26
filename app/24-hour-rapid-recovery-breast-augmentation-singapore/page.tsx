@@ -264,6 +264,7 @@ export default function RapidRecoveryBreastAugmentationPage() {
             <section id="pain-relief">
               <h2>How is pain managed at home after breast augmentation?</h2>
               <p>For suitable patients, Dr Sun’s usual take-home pain relief plan uses paracetamol and a non-steroidal anti-inflammatory drug (NSAID). Opioid painkillers are not part of the routine plan. Follow the instructions given at discharge and contact your surgical team if your pain is not controlled.</p>
+              <p>Check with your surgical team or pharmacist before adding any other painkillers or cold and flu medicines. Some combination products already contain paracetamol, and taking an extra anti-inflammatory medicine may increase the risk of side effects. Tell your team about other medicines you take and any previous reactions to painkillers so they can advise on a suitable plan.</p>
             </section>
 
             <section id="day-of-surgery">
@@ -284,7 +285,8 @@ export default function RapidRecoveryBreastAugmentationPage() {
               <h2>Why “24-hour recovery” should not be treated as a fixed timeline</h2>
               <p>The phrase is easy to misunderstand. Recovery still depends on patient anatomy, implant choice, surgical complexity, anaesthesia recovery, pain threshold, bleeding risk, nausea, confidence with movement and individual healing biology.</p>
               <h3 id="urgent-advice">When to seek urgent medical advice</h3>
-              <p>Patients should seek medical advice urgently if they develop concerning symptoms after breast augmentation such as rapidly increasing swelling, severe one-sided pain, fever, spreading redness, shortness of breath, chest pain, fainting or sudden deterioration.</p>
+              <p>In Singapore, call 995 immediately if you develop shortness of breath, chest pain or fainting after surgery.</p>
+              <p>Patients should seek medical advice urgently if they develop other concerning symptoms after breast augmentation such as rapidly increasing swelling, severe one-sided pain, fever, spreading redness or sudden deterioration.</p>
               <p>Further patient information: <a href="https://www.saps.org.sg/breast-augmentation">Singapore Association of Plastic Surgeons: general breast augmentation information</a>, <a href="https://www.plasticsurgery.org/cosmetic-procedures/breast-augmentation/recovery">ASPS breast augmentation recovery guidance</a>, <a href="https://www.plasticsurgery.org/cosmetic-procedures/breast-augmentation/safety">ASPS risks and safety information</a>, and the <a href="https://www.fda.gov/medical-devices/implants-and-prosthetics/breast-implants">FDA breast implant information hub</a>. These general resources do not establish that a particular rapid recovery protocol is suitable for you.</p>
             </section>
 
