@@ -229,6 +229,9 @@ export default function AsianEyelidSurgeryPage() {
               The crease may be planned as a lower, more subtle fold or a more defined crease depending on anatomy and goals. A natural-looking result usually depends on careful matching of crease height, skin tension, soft tissue handling and eyelid function rather than simply choosing a crease measurement.
             </p>
             <p>
+              A tapered crease comes closer to the eyelid margin towards the inner corner, while a parallel crease follows the margin more evenly. These terms describe crease shape, separately from crease height or the incision or suture technique. The skin fold at the inner corner (epicanthal fold), existing crease and eyelid anatomy help determine which shape is realistic. Discuss the desired height and shape together at consultation. See this <a href="https://pubmed.ncbi.nlm.nih.gov/27276834/">study of natural variations in upper eyelid shape</a>.
+            </p>
+            <p>
               Broadly, double eyelid surgery may be performed using an incisional or non-incisional technique in selected patients. The right approach depends on the patient’s anatomy, the amount of skin or fat fullness, whether ptosis is present, and whether revision surgery is needed.
             </p>
 
