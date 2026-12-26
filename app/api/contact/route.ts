@@ -326,6 +326,15 @@ export async function POST(request: NextRequest) {
     return formError(UNCONFIRMED_ENQUIRY, 502);
   }
 
+  // The send endpoint returns a message ID. A 2xx alone can be empty or unreadable.
+  // Reading the body shares the original fetch deadline; never log it or retry.
+  const receipt: unknown = await resendResponse.json().catch(() => null);
+  if (!receipt || typeof receipt !== 'object' || !('id' in receipt) ||
+      typeof receipt.id !== 'string' || !receipt.id.trim() || 'error' in receipt) {
+    console.error('Resend email acknowledgement unconfirmed');
+    return formError(UNCONFIRMED_ENQUIRY, 502);
+  }
+
   if (isBrowserFormPost && redirectSuccess) return NextResponse.redirect(redirectSuccess, { status: 303 });
   return jsonResponse(request, { ok: true, accepted: true });
 }

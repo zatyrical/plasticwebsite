@@ -6,6 +6,10 @@ const ts = require('typescript');
 
 const valid = { name: 'Synthetic test', email: 'example@invalid.test', message: 'Mock only', enquiryType: 'Website enquiry' };
 
+function acceptedEmail() {
+  return Response.json({ id: 'mock-id' });
+}
+
 test('multiline messages at the textarea limit retain their ending across JSON and native encodings', async () => {
   const message = 'First\n' + 'x'.repeat(1990) + '\nEND';
   assert.equal(message.length, 2000);
@@ -14,7 +18,7 @@ test('multiline messages at the textarea limit retain their ending across JSON a
     [message.replaceAll('\n', '\r\n'), { native: true }],
     [message, { multipart: true }]
   ]) {
-    const api = handler({ fetch: async () => ({ ok: true }) });
+    const api = handler({ fetch: async () => acceptedEmail() });
     const response = await api.post({ ...valid, message: payloadMessage }, format);
     assert.equal(response.status, 200);
     assert.equal(api.calls.length, 1);
@@ -30,7 +34,7 @@ test('clinic email distinguishes the reported form site from the submitted page'
     ['', 'https://lymphedasia.com/contact/', 'Not provided']
   ]) {
     for (const native of [false, true]) {
-      const api = handler({ fetch: async () => ({ ok: true }) });
+      const api = handler({ fetch: async () => acceptedEmail() });
       const result = await api.post({ ...valid, pageUrl }, { native, headers: { origin } });
       assert.equal(result.status, 200);
       assert.equal(api.calls.length, 1);
@@ -58,7 +62,7 @@ test('clinic notification retains only a recognised reported page origin and pat
   ];
   for (const [pageUrl, expected] of cases) {
     for (const format of [{}, { native: true }, { multipart: true }]) {
-      const api = handler({ fetch: async () => ({ ok: true }) });
+      const api = handler({ fetch: async () => acceptedEmail() });
       const result = await api.post({ ...valid, pageUrl }, format);
       assert.equal(result.status, 200);
       assert.equal(result.body.accepted, true);
@@ -116,12 +120,67 @@ test('actual API accepts a successful provider response once with a 15-second ab
     assert.ok(options.signal instanceof AbortSignal);
     assert.equal(options.signal.aborted, false);
     assert.equal(JSON.parse(options.body).reply_to, valid.email);
-    return { ok: true };
+    return acceptedEmail();
   } });
   const response = await api.post();
   assert.equal(response.status, 200);
   assert.equal(response.body.accepted, true);
   assert.deepEqual(api.deadlines, [15000]);
+  assert.equal(api.calls.length, 1);
+});
+
+test('incomplete or contradictory provider success never confirms an enquiry on either site', async () => {
+  const receipts = [
+    () => new Response(null, { status: 204 }),
+    () => new Response('<html>mock private content</html>'),
+    () => Response.json(null),
+    () => Response.json({}),
+    () => Response.json({ id: '  ' }),
+    () => Response.json({ id: 1 }),
+    () => Response.json({ id: 'mock-id', error: 'mock private detail' })
+  ];
+  for (const origin of ['https://www.drjeremysun.com', 'https://lymphedasia.com']) {
+    const suffix = origin.includes('lymphedasia') ? '/' : '';
+    const payload = {
+      ...valid,
+      redirectSuccess: origin + '/enquiry-response/received' + suffix,
+      redirectError: origin + '/enquiry-response/unconfirmed' + suffix
+    };
+    for (const receipt of receipts) {
+      for (const native of [false, true]) {
+        const api = handler({ fetch: async () => receipt() });
+        const response = await api.post(payload, { native, headers: { origin } });
+        if (native) {
+          assert.equal(response.status, 303);
+          assert.equal(response.location, payload.redirectError);
+        } else {
+          assert.equal(response.status, 502);
+          assert.equal(response.body.accepted, undefined);
+          assert.match(response.body.error, /could not confirm.*contact the clinic before submitting again/i);
+        }
+        assert.equal(api.calls.length, 1);
+        assert.doesNotMatch(JSON.stringify([api.logs, response]), /mock private|mock-id/);
+      }
+    }
+  }
+});
+
+test('an aborted provider body after successful headers keeps the original deadline and no retry', async () => {
+  const controller = new AbortController();
+  const api = handler({ signalFactory: () => controller.signal, fetch: async (url, { signal }) => ({
+    ok: true,
+    json: async () => {
+      assert.equal(signal, controller.signal);
+      controller.abort(new Error('mock private timeout'));
+      signal.throwIfAborted();
+    }
+  }) });
+  const result = await api.post();
+  assert.equal(controller.signal.aborted, true);
+  assert.deepEqual(api.deadlines, [15000]);
+  assert.equal(result.status, 502);
+  assert.equal(result.body.accepted, undefined);
+  assert.doesNotMatch(JSON.stringify(api.logs), /mock private/);
   assert.equal(api.calls.length, 1);
 });
 
@@ -179,7 +238,7 @@ test('invalid, malformed, unconfigured and honeypot requests never contact provi
 
 test('native-form success and error retain allowlisted 303 redirects', async () => {
   const payload = { ...valid, redirectSuccess: 'https://lymphedasia.com/contact-us/?sent=1', redirectError: 'https://lymphedasia.com/contact-us/?sent=0' };
-  const success = handler({ fetch: async () => ({ ok: true }) });
+  const success = handler({ fetch: async () => acceptedEmail() });
   const failure = handler({ fetch: async () => { throw new Error('mock network error'); } });
   assert.equal((await success.post(payload, { native: true })).location, payload.redirectSuccess);
   const response = await failure.post(payload, { native: true });
@@ -193,7 +252,7 @@ test('native-form success and error retain allowlisted 303 redirects', async () 
 test('Dr Sun native POST redirects contain only a fixed outcome, never enquiry fields', async () => {
   const payload = { ...valid, redirectSuccess: 'https://www.drjeremysun.com/enquiry-response/received', redirectError: 'https://www.drjeremysun.com/enquiry-response/unconfirmed' };
   for (const accepted of [true, false]) {
-    const api = handler({ fetch: async () => ({ ok: accepted, status: accepted ? 200 : 503 }) });
+    const api = handler({ fetch: async () => accepted ? acceptedEmail() : new Response(null, { status: 503 }) });
     const response = await api.post(payload, { native: true });
     assert.equal(response.status, 303);
     assert.equal(response.location, accepted ? payload.redirectSuccess : payload.redirectError);
@@ -247,7 +306,7 @@ test('patient languages, overseas contacts and ordinary medical/referral links r
     'Research reference https://journal.invalid.test/cashman-review/'
   ];
   for (const message of messages) {
-    const api = handler({ fetch: async () => ({ ok: true }) });
+    const api = handler({ fetch: async () => acceptedEmail() });
     const result = await api.post({ ...valid, message, phone: '+81 90 1234 5678' }, { headers: { origin: 'https://lymphedasia.com' } });
     assert.equal(result.body.accepted, true);
     assert.equal(api.calls.length, 1);
@@ -264,13 +323,13 @@ test('concurrent duplicate enquiries are reserved before provider wait, includin
   assert.equal(second.status, 409);
   assert.equal(second.body.accepted, undefined);
   assert.equal(api.calls.length, 1);
-  release({ ok: true });
+  release(acceptedEmail());
   assert.equal((await first).body.accepted, true);
 });
 
 test('email repetition limit returns 429 and expires after 15 minutes; other patients remain independent', async () => {
   let now = 1000;
-  const api = handler({ now: () => now, fetch: async () => ({ ok: true }) });
+  const api = handler({ now: () => now, fetch: async () => acceptedEmail() });
   for (let i = 0; i < 3; i++) assert.equal((await api.post({ ...valid, message: 'Question ' + i })).body.accepted, true);
   const limited = await api.post({ ...valid, message: 'Another question' });
   assert.equal(limited.status, 429);
@@ -283,7 +342,7 @@ test('email repetition limit returns 429 and expires after 15 minutes; other pat
 });
 
 test('trusted Vercel IP limits distinct senders and ignores spoofable general forwarded headers', async () => {
-  const api = handler({ env: { RESEND_API_KEY: 'mock-only', CONTACT_TO_EMAIL: 'clinic@invalid.test', VERCEL: '1' }, fetch: async () => ({ ok: true }) });
+  const api = handler({ env: { RESEND_API_KEY: 'mock-only', CONTACT_TO_EMAIL: 'clinic@invalid.test', VERCEL: '1' }, fetch: async () => acceptedEmail() });
   for (let i = 0; i < 20; i++) {
     assert.equal((await api.post({ ...valid, email: 'patient' + i + '@invalid.test' }, { headers: { 'x-vercel-forwarded-for': '192.0.2.1', 'x-forwarded-for': '198.51.100.' + i } })).body.accepted, true);
   }
@@ -304,7 +363,7 @@ test('wrong origins, non-string fields, JSON scalars and oversized bodies cannot
 });
 
 test('multipart and no-JavaScript native forms retain normal success/error routes', async () => {
-  const api = handler({ fetch: async () => ({ ok: true }) });
+  const api = handler({ fetch: async () => acceptedEmail() });
   const response = await api.post(valid, { multipart: true });
   assert.equal(response.body.accepted, true);
   const native = { ...valid, message: 'https://nanmed.ru/read/advert/', redirectError: 'https://lymphedasia.com/contact-us/?sent=0' };
@@ -338,7 +397,7 @@ test('verification gates email for both sites and JSON/native/multipart includin
           return { ok: true, json: async () => ({ ...passed, hostname }) };
         }
         assert.equal(url, 'https://api.resend.com/emails');
-        return { ok: true };
+        return acceptedEmail();
       } });
       assert.equal((await api.post(challenged, { ...format, headers: { origin: 'https://' + hostname, ...format.headers } })).body.accepted, true);
       assert.deepEqual(api.deadlines, [8000, 15000]);
@@ -386,7 +445,7 @@ test('Siteverify rejects reuse before a different enquiry can reach email', asyn
       const success = !checked; checked = true;
       return { ok: true, json: async () => ({ ...passed, success }) };
     }
-    emails++; return { ok: true };
+    emails++; return acceptedEmail();
   } });
   assert.equal((await api.post(challenged)).body.accepted, true);
   assert.equal((await api.post({ ...challenged, message: 'Different mock enquiry' })).status, 422);
