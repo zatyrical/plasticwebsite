@@ -411,3 +411,23 @@ test('correcting a field after delivery uncertainty retains the contact-first no
   assert.equal(s.status.hidden, false);
   assert.equal(s.requests.length, 1);
 });
+
+test('an uncertain receipt distinguishes unsent corrections from the original request', async () => {
+  for (const response of [
+    { ok: false, status: 502, json: async () => ({ error: 'Unavailable' }) },
+    async () => { throw Error('offline'); }, { ok: true, json: async () => ({}) }
+  ]) {
+    for (const field of ['email', 'pageUrl']) {
+      const s = setup(response);
+      const original = s.payload.email;
+      const pending = s.submit();
+      s.payload[field] = field === 'email' ? 'changed@invalid.test' : 'https://example.invalid/';
+      await pending;
+      assert.equal(s.requests.length, 1);
+      assert.equal(JSON.parse(s.requests[0].options.body).email, original);
+      assert.match(s.status.textContent, /could not confirm.*before submitting again/);
+      assert.equal(s.status.textContent.includes('Changes you made while waiting were not sent.'), field === 'email');
+      assert.equal(s.events.length + s.form.resets, 0);
+    }
+  }
+});

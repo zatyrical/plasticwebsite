@@ -75,6 +75,21 @@
         }
         return;
       }
+      function hasPendingEdits() {
+        var current = Object.fromEntries(new FormData(form).entries());
+        return editableFields.some(function (field) {
+          return current[field] !== payload[field];
+        });
+      }
+      function showUnconfirmed() {
+        var notice = 'We could not confirm that your enquiry was sent. Your details are still here. Please contact Astrid using the links below before submitting again.';
+        try {
+          if (hasPendingEdits()) notice += ' Changes you made while waiting were not sent.';
+        } catch (_) {
+          // Preserve the delivery warning even if the form can no longer be read.
+        }
+        show(notice, 'error');
+      }
       sending = true;
       button.disabled = true;
       button.textContent = 'Sending…';
@@ -108,16 +123,11 @@
         }
         if (!response.ok || !result || result.ok !== true || typeof result.accepted !== 'boolean' ||
             Object.prototype.hasOwnProperty.call(result, 'error')) {
-          show('We could not confirm that your enquiry was sent. Your details are still here. Please contact Astrid using the links below before submitting again.', 'error');
+          showUnconfirmed();
           return;
         }
         sent = true;
-        // Compare only editable fields. Hidden values can change during delivery.
-        var current = Object.fromEntries(new FormData(form).entries());
-        var edited = editableFields.some(function (field) {
-          return current[field] !== payload[field];
-        });
-        if (edited) {
+        if (hasPendingEdits()) {
           show('Your original enquiry was received. This is not an appointment confirmation. Changes you made while sending were not sent. Please contact Astrid using the links below to update your details.', 'sent');
         } else {
           form.reset();
@@ -125,7 +135,7 @@
         }
         if (result.accepted === true) track('generate_lead', 'lymphedasia_contact_form');
       } catch (_) {
-        show('We could not confirm that your enquiry was sent. Your details are still here. Please contact Astrid using the links below before submitting again.', 'error');
+        showUnconfirmed();
       } finally {
         window.clearTimeout(waitNotice);
         // A locked receipt needs no further challenge. Keep the reset for every outcome.
