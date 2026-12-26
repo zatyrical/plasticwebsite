@@ -93,3 +93,27 @@ test('script download failure never submits or claims receipt, and loads only th
   assert.equal(s.submit().blocked, true);
   assert.equal(s.calls.length, 0);
 });
+
+for (const failure of ['script', 'widget']) {
+  test(failure + ' failure keeps a clear contact route on blocked attempts', async () => {
+    const s = setup({ available: failure === 'widget' });
+    await flush();
+    if (failure === 'script') s.scripts[0].onerror();
+    else s.error();
+    await flush();
+    assert.match(s.status.textContent, /could not load.*contact the clinic/);
+    assert.doesNotMatch(s.status.textContent, /was not sent/);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+      assert.match(s.status.textContent, /This attempt was not sent.*could not load.*contact the clinic/);
+      assert.doesNotMatch(s.status.textContent, /reload|complete the security check/i);
+    }
+    if (failure === 'widget') {
+      s.complete();
+      assert.deepEqual(s.submit(), { blocked: false, stopped: false });
+      s.expire();
+      assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+      assert.doesNotMatch(s.status.textContent, /could not load/);
+    }
+  });
+}

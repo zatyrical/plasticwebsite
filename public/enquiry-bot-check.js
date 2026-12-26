@@ -40,11 +40,21 @@
       var widget = node.querySelector('[data-bot-widget]');
       if (!form || !status || !widget) return;
       var record = { form: form, id: undefined };
-      function show(text) { status.textContent = text; }
+      var checkUnavailable = false;
+      var loadError = 'The security check could not load. Please contact the clinic using the links below.';
+      function show(text, unavailable) {
+        checkUnavailable = Boolean(unavailable);
+        status.textContent = text;
+      }
+      function showLoadError() { show(loadError, true); }
       record.submit = function (event) {
         if (record.id !== undefined && window.turnstile && window.turnstile.getResponse(record.id)) return;
         event.preventDefault();
         event.stopImmediatePropagation();
+        if (checkUnavailable) {
+          show('This attempt was not sent. ' + loadError, true);
+          return;
+        }
         show('Please complete the security check before submitting. If it does not load, contact the clinic using the links below.');
       };
       record.reset = function () {
@@ -65,9 +75,9 @@
           size: 'flexible',
           callback: function () { show('Security check complete.'); },
           'expired-callback': function () { show('The security check expired. Please complete a fresh check.'); },
-          'error-callback': function () { show('The security check could not load. Please reload or contact the clinic using the links below.'); }
+          'error-callback': showLoadError
         });
-      }).catch(function () { show('The security check could not load. Please reload or contact the clinic using the links below.'); });
+      }).catch(showLoadError);
     });
   }
   document.addEventListener('enquiry-bot-check:mount', mount);
