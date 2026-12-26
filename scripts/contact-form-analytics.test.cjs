@@ -486,3 +486,20 @@ for (const name of ['name', 'message']) {
     assert.equal(s.requests.length + s.events.length + s.resets + s.botResets, 0);
   });
 }
+
+test('an uncertain receipt distinguishes unsent corrections from the original request', async () => {
+  for (const options of [
+    { responseOk: false, errorMessage: 'We could not confirm that your enquiry was sent. Please contact the clinic before submitting again.' },
+    { networkError: true }, { invalidJson: true }
+  ]) {
+    for (const pendingEdit of [{ email: 'changed@invalid.test' }, { pageUrl: 'https://example.invalid/' }]) {
+      const result = await submit({ ...options, pendingEdit });
+      const notice = result.states[1].at(-1);
+      assert.equal(result.requests.length, 1);
+      assert.equal(JSON.parse(result.requests[0].options.body).email, 'example@invalid.test');
+      assert.match(notice, /could not confirm.*before submitting again/);
+      assert.equal(notice.includes('Changes you made while waiting were not sent.'), !!pendingEdit.email);
+      assert.equal(result.events.length + result.resets, 0);
+    }
+  }
+});

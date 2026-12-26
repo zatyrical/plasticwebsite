@@ -68,6 +68,21 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
     const waitNotice = window.setTimeout(() => {
       setMessage('We are still waiting for confirmation. Please do not send the form again. You can contact Astrid using the links below to check whether your enquiry arrived.');
     }, 30000);
+    function hasPendingEdits() {
+      const current = new FormData(form);
+      return ['name', 'email', 'phone', 'enquiryType', 'message'].some(
+        field => current.get(field) !== formData.get(field)
+      );
+    }
+
+    function uncertainReceipt(notice: string) {
+      try {
+        return hasPendingEdits() ? `${notice} Changes you made while waiting were not sent.` : notice;
+      } catch {
+        return notice;
+      }
+    }
+
     const unconfirmed = 'We could not confirm that your enquiry was sent. Your details are still here. Please contact the clinic before submitting again.';
     try {
       const response = await fetch('/api/contact', {
@@ -82,16 +97,12 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       if (response.ok && (data?.ok !== true || typeof data.accepted !== 'boolean' ||
           Object.prototype.hasOwnProperty.call(data, 'error'))) {
         setStatus('error');
-        setMessage(unconfirmed);
+        setMessage(uncertainReceipt(unconfirmed));
         return;
       }
 
       if (response.ok) {
-        // Only the original snapshot was sent. Ignore changes to hidden fields.
-        const current = new FormData(form);
-        const edited = ['name', 'email', 'phone', 'enquiryType', 'message'].some(
-          field => current.get(field) !== formData.get(field)
-        );
+        const edited = hasPendingEdits();
         if (!edited) form.reset();
         setStatus('sent');
         setMessage(edited
@@ -114,10 +125,11 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
           'The security check is temporarily unavailable. Please contact the clinic directly.',
           'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.'
         ].includes(detail));
-      setMessage(detail && detail.length <= 400 && (validationError || knownReceipt) ? detail : unconfirmed);
+      const notice = detail && detail.length <= 400 && (validationError || knownReceipt) ? detail : '';
+      setMessage(!notice || response.status === 502 ? uncertainReceipt(notice || unconfirmed) : notice);
     } catch {
       setStatus('error');
-      setMessage(unconfirmed);
+      setMessage(uncertainReceipt(unconfirmed));
     } finally {
       window.clearTimeout(waitNotice);
       // Siteverify tokens are single use, including when email delivery fails.
