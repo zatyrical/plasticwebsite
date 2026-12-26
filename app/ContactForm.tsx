@@ -151,7 +151,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       </div>
       <div className="form-message">
         <label htmlFor={messageId}>Message (required)</label>
-        <p id={messageHintId} className="form-note">Please include the reason for enquiry and preferred contact method. Do not include urgent medical information.</p>
+        <p id={messageHintId} className="form-note">Please include the reason for enquiry and preferred contact method. Do not include urgent medical information. Limit: 2,000 characters. If you paste a message, check that the ending is included.</p>
         <textarea id={messageId} name="message" onChange={handleEdit} rows={5} required maxLength={2000} aria-describedby={messageHintId} />
       </div>
       <label className="hp-field" aria-hidden="true">
