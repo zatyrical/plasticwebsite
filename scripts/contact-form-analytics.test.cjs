@@ -60,7 +60,7 @@ test('analytics exception is contained', () => {
 });
 
 async function submit({ editAfterReceipt, initialFields, slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
-  const states = [[], [], []];
+  const states = [[], [], [], []];
   const events = [];
   const requests = [];
   let resets = 0;
@@ -152,7 +152,11 @@ async function submit({ editAfterReceipt, initialFields, slowPhase, hydrate = fa
     field.onChange?.({ target: { name: editAfterReceipt, value: form.fields[editAfterReceipt] } });
   }
   assert.equal(timers.size, 0);
-  return { focused, states, events, requests, resets, botResets, prevented, formProps: rendered.props };
+  function rerender() {
+    hook = 0;
+    return component({}).props.children;
+  }
+  return { rerender, focused, states, events, requests, resets, botResets, prevented, formProps: rendered.props };
 }
 
 for (const [field, value] of [['name', '   '], ['message', '\n \t\n']]) {
@@ -189,7 +193,7 @@ test('hydrated source keeps the procedure path without passing query or fragment
 
 function findInput(node, name) {
   if (Array.isArray(node)) return node.map(child => findInput(child, name)).find(Boolean);
-  if (node?.type === 'input' && node.props.name === name) return node.props;
+  if (['input', 'textarea'].includes(node?.type) && node.props.name === name) return node.props;
   if (node?.props) return findInput(node.props.children, name);
 }
 
@@ -240,7 +244,7 @@ for (const missingApi of ['fetch', 'FormData', 'entries', 'get', 'fromEntries'])
     assert.equal(result.events.length, 0);
     assert.equal(result.resets, 0);
     assert.equal(result.botResets, 0);
-    assert.deepEqual(result.states, [[], [], []]);
+    assert.ok(result.states.every(history => history.length === 0));
   });
 }
 
@@ -461,3 +465,24 @@ test('editing after a connection failure preserves the check-first advice', asyn
   assert.equal(result.requests.length, 1);
   assert.equal(result.events.length, 0);
 });
+
+for (const name of ['name', 'message']) {
+  test('correcting a blank ' + name + ' removes just its local warning without submitting', async () => {
+    const s = await submit({ initialFields: { [name]: ' ' } });
+    const field = () => findInput(s.rerender(), name);
+    const status = () => s.rerender().find(node => node?.props?.role === 'status').props;
+    const edit = (key, value) => findInput(s.rerender(), key).onChange({ target: { name: key, value } });
+    edit('email', 'changed@example.test');
+    edit(name, '  ');
+    assert.match(status().children, /Please enter/);
+    const invalid = field();
+    const errorId = status().id;
+    edit(name, ' Updated ');
+    assert.equal(status().children, '');
+    assert.equal(invalid['aria-invalid'], true);
+    assert.ok(errorId && invalid['aria-describedby'].split(' ').includes(errorId));
+    assert.ok(!field()['aria-invalid']);
+    assert.equal(field()['aria-describedby'], name === 'message' ? 'enquiry-message-test-hint' : undefined);
+    assert.equal(s.requests.length + s.events.length + s.resets + s.botResets, 0);
+  });
+}

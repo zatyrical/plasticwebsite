@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useId, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useId, useState } from 'react';
 import { trackAcceptedEnquiry } from './contactAnalytics';
 import EnquiryBotCheck from './EnquiryBotCheck';
 
@@ -15,16 +15,25 @@ type EnquiryType =
 export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry' }: { defaultEnquiryType?: EnquiryType }) {
   const messageId = useId();
   const messageHintId = `${messageId}-hint`;
+  const statusId = `${messageId}-status`;
   const [status, setStatus] = useState<Status>('idle');
   const [message, setMessage] = useState('');
   const [pageUrl, setPageUrl] = useState('');
+  const [blankField, setBlankField] = useState<string | null>(null);
 
   useEffect(() => {
     // Identify the source page without copying query parameters or fragments into the clinic email.
     setPageUrl(`${window.location.origin}${window.location.pathname}`);
   }, []);
 
-  function handleEdit() {
+  function handleEdit({ target }: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) {
+    // Only a local validation notice can be resolved by typing.
+    if (blankField === target.name && target.value.trim()) {
+      setBlankField(null);
+      setStatus('idle');
+      setMessage('');
+      return;
+    }
     if (status !== 'sent') return;
     setStatus('idle');
     setMessage('Your previous enquiry was received. This is not an appointment confirmation. These changes have not been sent. To update that enquiry, please contact the clinic.');
@@ -43,6 +52,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
     // Native required accepts whitespace, but the clinic endpoint trims both fields.
     for (const field of ['name', 'message']) {
       if (!String(formData.get(field) ?? '').trim()) {
+        setBlankField(field);
         setStatus('error');
         setMessage(field === 'name' ? 'Please enter your name.' : 'Please enter your enquiry message.');
         form.querySelector<HTMLElement>(`[name="${field}"]`)?.focus();
@@ -50,6 +60,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       }
     }
 
+    setBlankField(null);
     setStatus('sending');
     setMessage('Please wait while we send your enquiry.');
 
@@ -121,6 +132,8 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
           Name (required)
           <input
             name="name" onChange={handleEdit} type="text" autoComplete="name" required maxLength={120}
+            aria-invalid={blankField === 'name' || undefined}
+            aria-describedby={blankField === 'name' ? statusId : undefined}
             pattern="\s*\S[\s\S]*" title="Enter your name, not just spaces."
           />
         </label>
@@ -152,7 +165,11 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       <div className="form-message">
         <label htmlFor={messageId}>Message (required)</label>
         <p id={messageHintId} className="form-note">Please include the reason for enquiry and preferred contact method. Do not include urgent medical information. Limit: 2,000 characters. If you paste a message, check that the ending is included.</p>
-        <textarea id={messageId} name="message" onChange={handleEdit} rows={5} required maxLength={2000} aria-describedby={messageHintId} />
+        <textarea
+          id={messageId} name="message" onChange={handleEdit} rows={5} required maxLength={2000}
+          aria-invalid={blankField === 'message' || undefined}
+          aria-describedby={blankField === 'message' ? `${messageHintId} ${statusId}` : messageHintId}
+        />
       </div>
       <label className="hp-field" aria-hidden="true">
         Leave this field blank
@@ -165,7 +182,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       <button className="btn btn-primary" type="submit" disabled={status === 'sending'}>
         {status === 'sending' ? 'Sending…' : 'Submit enquiry'}
       </button>
-      <p role="status" aria-atomic="true" className={`form-status ${status}`}>{message}</p>
+      <p id={statusId} role="status" aria-atomic="true" className={`form-status ${status}`}>{message}</p>
       <p className="form-note">
         To check whether your enquiry arrived or update your details, <a href="tel:+6569700730">call the clinic on +65 6970 0730</a> or <a href="https://wa.me/6587649219" target="_blank" rel="noreferrer">message Astrid on WhatsApp</a>.
       </p>
