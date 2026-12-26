@@ -41,6 +41,7 @@
       if (!form || !status || !widget) return;
       var record = { form: form, id: undefined };
       var checkUnavailable = false;
+      var blockedAttempt = false;
       var loadError = 'The security check could not load. Please contact the clinic using the links below.';
       function show(text, unavailable) {
         checkUnavailable = Boolean(unavailable);
@@ -48,9 +49,11 @@
       }
       function showLoadError() { show(loadError, true); }
       record.submit = function (event) {
+        blockedAttempt = false;
         if (record.id !== undefined && window.turnstile && window.turnstile.getResponse(record.id)) return;
         event.preventDefault();
         event.stopImmediatePropagation();
+        blockedAttempt = true;
         if (checkUnavailable) {
           show('This attempt was not sent. ' + loadError, true);
           return;
@@ -58,6 +61,7 @@
         show('Please complete the security check before submitting. If it does not load, contact the clinic using the links below.');
       };
       record.reset = function () {
+        blockedAttempt = false;
         if (record.id !== undefined && window.turnstile) {
           show('Please complete a fresh security check before another submission.');
           window.turnstile.reset(record.id);
@@ -73,7 +77,12 @@
           sitekey: node.dataset.sitekey,
           action: 'clinic_enquiry',
           size: 'flexible',
-          callback: function () { show('Security check complete.'); },
+          callback: function () {
+            // Completing a check never replays a submission stopped above.
+            show(blockedAttempt
+              ? 'Security check complete. The blocked attempt was not sent.'
+              : 'Security check complete.');
+          },
           'expired-callback': function () { show('The security check expired. Please complete a fresh check.'); },
           'error-callback': showLoadError
         });

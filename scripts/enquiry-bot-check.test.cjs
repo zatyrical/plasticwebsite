@@ -117,3 +117,21 @@ for (const failure of ['script', 'widget']) {
     }
   });
 }
+
+test('a completed check distinguishes recovery from a submission, without carrying the notice into later checks', async () => {
+  const s = setup();
+  await flush();
+  s.complete();
+  assert.equal(s.status.textContent, 'Security check complete.');
+  for (const interrupt of [s.error, s.expire]) {
+    interrupt();
+    assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+    s.complete();
+    assert.match(s.status.textContent, /Security check complete.*blocked attempt was not sent/);
+    assert.doesNotMatch(s.status.textContent, /send again|retry|received/i);
+    assert.deepEqual(s.submit(), { blocked: false, stopped: false });
+    s.formListeners['enquiry-bot-reset'].fn();
+    s.complete();
+    assert.equal(s.status.textContent, 'Security check complete.');
+  }
+});
