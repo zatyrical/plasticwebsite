@@ -6,16 +6,23 @@ const source = fs.readFileSync(__dirname + '/lymphedasia-contact-tracking.js', '
 function setup(fetchResponse, overrides = {}) {
   const events = [], requests = [], handlers = {};
   const button = { disabled: false, textContent: 'Submit enquiry' };
-  const status = { hidden: true };
+  const status = { hidden: true, id: 'la-form-status' };
   const check = { hidden: false };
   const focused = [];
+  const fields = {};
   const payload = { name: 'Mock person', email: 'mock@example.test', message: 'Mock enquiry', website: '', ...overrides.payload };
   const form = { dataset: {}, action: 'https://www.drjeremysun.com/api/contact', resets: 0,
     botResets: 0, dispatchEvent(event) { if (event.type === 'enquiry-bot-reset') this.botResets++; },
     querySelector(selector) {
       if (selector === '[data-enquiry-bot-check]') return check;
       if (selector === 'button[type="submit"]') return button;
-      return { focus: () => focused.push(selector) };
+      const attrs = new Map();
+      return fields[selector] ??= {
+        focus: () => focused.push(selector),
+        getAttribute: key => attrs.get(key) ?? null,
+        setAttribute: (key, value) => attrs.set(key, value),
+        removeAttribute: key => attrs.delete(key)
+      };
     },
     reportValidity: overrides.noReportValidity ? undefined : () => true, contains: () => true,
     reset() { this.resets++; }, addEventListener(name, callback) { handlers[name] = callback; } };
@@ -371,4 +378,36 @@ test('a prompt receipt or connection error cancels delayed status updates', asyn
     assert.equal(s.timers.size, 0);
     assert.match(s.status.textContent, /has been received|could not confirm/);
   }
+});
+
+for (const name of ['name', 'message']) {
+  test('correcting a blank ' + name + ' restores previous help without submitting', async () => {
+    const s = setup(null, { payload: { [name]: ' ' } });
+    const field = s.form.querySelector('[name="' + name + '"]');
+    const help = name === 'message' ? 'la-enquiry-message-help' : null;
+    if (help) field.setAttribute('aria-describedby', help);
+    await s.submit();
+    s.handlers.input({ target: { name: 'email', value: 'other@example.test' } });
+    s.handlers.input({ target: Object.assign(field, { name, value: '  ' }) });
+    assert.match(s.status.textContent, /Please enter/);
+    const invalid = field.getAttribute('aria-invalid');
+    const description = field.getAttribute('aria-describedby');
+    s.handlers.input({ target: Object.assign(field, { value: ' Updated ' }) });
+    assert.equal(s.status.textContent, '');
+    assert.equal(s.status.hidden, true);
+    assert.equal(invalid, 'true');
+    assert.equal(description, help ? help + ' la-form-status' : 'la-form-status');
+    assert.equal(field.getAttribute('aria-invalid'), null);
+    assert.equal(field.getAttribute('aria-describedby'), help);
+    assert.equal(s.requests.length + s.events.length + s.form.resets + s.form.botResets, 0);
+  });
+}
+
+test('correcting a field after delivery uncertainty retains the contact-first notice', async () => {
+  const s = setup(async () => { throw Error('offline'); });
+  await s.submit();
+  s.handlers.input({ target: { name: 'message', value: 'Updated' } });
+  assert.match(s.status.textContent, /before submitting again/);
+  assert.equal(s.status.hidden, false);
+  assert.equal(s.requests.length, 1);
 });

@@ -33,14 +33,27 @@
       status.className = 'la-form-status ' + state;
       status.hidden = false;
     }
-    function noteLaterEdit(event) {
+    var invalidField = null;
+    var previousHelp = null;
+    function clearFieldError() {
+      if (!invalidField) return;
+      invalidField.removeAttribute('aria-invalid');
+      if (previousHelp === null) invalidField.removeAttribute('aria-describedby');
+      else invalidField.setAttribute('aria-describedby', previousHelp);
+      invalidField = null;
+      status.hidden = true;
+      status.textContent = '';
+    }
+    function handleEdit(event) {
+      // Editing must never clear a delivery or security warning.
+      if (invalidField === event.target && event.target.value.trim()) clearFieldError();
       // Keep the original receipt distinct from new text. Announce only once.
       if (!sent || laterEditShown || editableFields.indexOf(event.target.name) === -1) return;
       laterEditShown = true;
       show('Your previous enquiry was received. This is not an appointment confirmation. These changes have not been sent. Please contact Astrid using the links below to update your details.', 'sent');
     }
-    form.addEventListener('input', noteLaterEdit);
-    form.addEventListener('change', noteLaterEdit);
+    form.addEventListener('input', handleEdit);
+    form.addEventListener('change', handleEdit);
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
       if (sending || sent || !form.reportValidity()) return;
@@ -49,10 +62,17 @@
       // Native required accepts whitespace; the clinic trims these fields before validation.
       var blank = !String(payload.name || '').trim() ? 'name' :
         !String(payload.message || '').trim() ? 'message' : null;
+      clearFieldError();
       if (blank) {
         show(blank === 'name' ? 'Please enter your name.' : 'Please enter your enquiry message.', 'error');
         var field = form.querySelector('[name="' + blank + '"]');
-        if (field) field.focus();
+        if (field) {
+          invalidField = field;
+          previousHelp = field.getAttribute('aria-describedby');
+          field.setAttribute('aria-invalid', 'true');
+          field.setAttribute('aria-describedby', previousHelp ? previousHelp + ' ' + status.id : status.id);
+          field.focus();
+        }
         return;
       }
       sending = true;
