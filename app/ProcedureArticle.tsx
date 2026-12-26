@@ -473,6 +473,9 @@ export default function ProcedureArticlePage({ article }: Props) {
                     <p><a href="#enquire">Enquire about a tummy tuck assessment</a> to discuss how recovery may fit around your work and childcare.</p>
                   </>
                 ) : null}
+                {article.slug === 'breast-augmentation-singapore' && section.id === 'recovery' ? (
+                  <p>The rapid recovery guide explains <Link href="/24-hour-rapid-recovery-breast-augmentation-singapore#pain-relief">how pain is managed at home after breast augmentation</Link>.</p>
+                ) : null}
                 {['asian-rhinoplasty-singapore', 'rib-rhinoplasty-singapore', 'breast-augmentation-singapore', 'body-contouring-liposuction-singapore', 'tummy-tuck-singapore', 'face-neck-lift-singapore'].includes(article.slug) && section.id === 'recovery' ? (
                   <p>Comparing overseas clinics? Read the <Link href="/plastic-surgery-overseas-safety-singapore">plastic surgery in Korea and overseas follow-up checklist</Link> to prepare questions about anaesthesia arrangements, records and in-person care after returning to Singapore.</p>
                 ) : null}
