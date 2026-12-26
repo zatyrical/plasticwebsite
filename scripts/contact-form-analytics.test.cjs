@@ -187,14 +187,26 @@ test('hydrated source keeps the procedure path without passing query or fragment
   assert.equal(JSON.parse(requests[0].options.body).pageUrl, expected);
 });
 
+function findInput(node, name) {
+  if (Array.isArray(node)) return node.map(child => findInput(child, name)).find(Boolean);
+  if (node?.type === 'input' && node.props.name === name) return node.props;
+  if (node?.props) return findInput(node.props.children, name);
+}
+
+test('native name check keeps blank names on the form without restricting scripts or punctuation', async () => {
+  const { formProps, prevented } = await submit({ missingApi: 'fetch' });
+  assert.equal(prevented, false);
+  const name = findInput(formProps.children, 'name');
+  assert.equal(name.required, true);
+  const pattern = name.pattern ? new RegExp('^(?:' + name.pattern + ')$', 'v') : null;
+  for (const value of ['   ', '\t', '\u00a0', '\u3000', '林', ' محمد ', 'சூரியா', 'Anne-Marie O’Neill']) {
+    assert.equal(!pattern || pattern.test(value), !!value.trim(), JSON.stringify(value));
+  }
+});
+
 test('native email constraint catches a missing domain suffix even without the enhanced handler', async () => {
   const { formProps } = await submit({ missingApi: 'fetch' });
-  function findEmail(node) {
-    if (Array.isArray(node)) return node.map(findEmail).find(Boolean);
-    if (node?.type === 'input' && node.props.name === 'email') return node.props;
-    if (node?.props) return findEmail(node.props.children);
-  }
-  const email = findEmail(formProps.children);
+  const email = findInput(formProps.children, 'email');
   assert.equal(email.type, 'email');
   assert.equal(email.required, true);
   assert.match(email.title, /name@example\.com/);

@@ -119,7 +119,10 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       <div className="form-row">
         <label>
           Name (required)
-          <input name="name" onChange={handleEdit} type="text" autoComplete="name" required maxLength={120} />
+          <input
+            name="name" onChange={handleEdit} type="text" autoComplete="name" required maxLength={120}
+            pattern="\s*\S[\s\S]*" title="Enter your name, not just spaces."
+          />
         </label>
         <label>
           Email (required)
