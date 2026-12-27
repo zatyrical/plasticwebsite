@@ -66,7 +66,6 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
     }
 
     setBlankField(null);
-    setCheckEarlier(false);
     setStatus('sending');
     setMessage('Please wait while we send your enquiry. Edits made while you wait are not included.');
 
@@ -110,6 +109,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
 
       if (response.ok) {
         const edited = hasPendingEdits();
+        setCheckEarlier(false);
         if (!edited) form.reset();
         setStatus('sent');
         setMessage(edited
@@ -128,7 +128,8 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
         detail === 'The enquiry form is not configured yet. Please try again later.' ||
         detail === 'The security check is temporarily unavailable. Please contact the clinic directly.'
       )) {
-        setMessage('The enquiry form is unavailable. This attempt was not sent. Your details are still here. Please contact the clinic using the links below.');
+        setMessage('The enquiry form is unavailable. This attempt was not sent. Your details are still here. ' +
+          (reminder || 'Please contact the clinic using the links below.'));
         return;
       }
       // The earlier attempt may still be pending. This one did not forward any corrections.
@@ -143,7 +144,17 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
         (response.status === 502 && detail === 'We could not confirm that your enquiry was sent. Please contact the clinic before submitting again.') ||
         (response.status === 503 && detail === 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.');
       const notice = detail && detail.length <= 400 && (validationError || knownReceipt) ? detail : '';
-      setMessage(!notice || response.status === 502 ? uncertainReceipt(notice || unconfirmed) : notice);
+      // A failed check for this request says nothing about an earlier delivery.
+      if (reminder && ((response.status === 503 && knownReceipt) ||
+          (response.status === 422 && notice === 'The security check expired or was unsuccessful. Please complete a fresh check and submit again.'))) {
+        setMessage(`This attempt was not sent because the security check could not be completed. ${reminder}`);
+        return;
+      }
+      if (!notice || response.status === 502) {
+        setMessage(uncertainReceipt(notice || unconfirmed));
+        return;
+      }
+      setMessage(reminder ? `${notice} ${reminder}` : notice);
     } catch {
       setStatus('error');
       setMessage(uncertainReceipt(unconfirmed));

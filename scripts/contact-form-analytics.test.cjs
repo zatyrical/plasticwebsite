@@ -59,7 +59,7 @@ test('analytics exception is contained', () => {
   assert.doesNotThrow(() => tracker({ location, gtag: () => { throw new Error('mock analytics unavailable'); } })(true, { accepted: true }));
 });
 
-async function submit({ editAfterReceipt, initialFields, slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
+async function submit({ fetchResponse, editAfterReceipt, initialFields, slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
   const states = [[], [], [], [], []];
   const events = [];
   const requests = [];
@@ -111,6 +111,7 @@ async function submit({ editAfterReceipt, initialFields, slowPhase, hydrate = fa
     fetch: async (url, options) => {
       requests.push({ url, options });
       advanceWait('headers');
+      if (fetchResponse) return fetchResponse();
       if (networkError) throw new Error('mock network unavailable');
       return { ok: responseOk, status: responseStatus, json: async () => {
         advanceWait('body');
@@ -562,5 +563,32 @@ for (const [label, options] of [
     }
     assert.equal(s.requests.length, 1);
     assert.equal(s.events.length + s.resets, 0);
+  });
+}
+
+for (const [status, error] of [
+  [422, 'The security check expired or was unsuccessful. Please complete a fresh check and submit again.'],
+  [503, 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.'],
+  [400, 'Please provide a valid email address.']
+]) {
+  test('a rejected follow-up cannot resolve an earlier uncertain receipt: ' + status, async () => {
+    let attempts = 0;
+    const next = async () => {
+      if (++attempts === 1) throw Error('no receipt');
+      if (attempts === 2) return { ok: false, status, json: async () => ({ error }) };
+      return { ok: true, status: 200, json: async () => ({ ok: true, accepted: true }) };
+    };
+    const s = await submit({ fetchResponse: next });
+    await s.resubmit();
+    const warning = s.states[1].at(-1);
+    assert.match(warning, /check whether your earlier enquiry arrived/);
+    assert.match(warning, status === 400 ? /valid email/ : /security check/i);
+    assert.doesNotMatch(warning, /No enquiry was sent|and submit again|try a fresh check/i);
+    assert.equal(s.events.length, 0);
+    assert.equal(s.requests.length, 2);
+    await s.resubmit();
+    assert.match(s.states[1].at(-1), /has been received/);
+    assert.doesNotMatch(s.states[1].at(-1), /earlier enquiry/);
+    assert.equal(s.events.length, 1);
   });
 }
