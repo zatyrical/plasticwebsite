@@ -6,7 +6,15 @@ const source = fs.readFileSync(__dirname + '/lymphedasia-contact-tracking.js', '
 function setup(fetchResponse, overrides = {}) {
   const events = [], requests = [], handlers = {};
   const button = { disabled: false, textContent: 'Submit enquiry' };
-  const status = { hidden: true, id: 'la-form-status' };
+  const status = {
+    hidden: true, id: 'la-form-status', style: {}, writes: [],
+    setAttribute(key, value) { this[key] = value; },
+    get textContent() { return this.text; },
+    set textContent(value) {
+      this.writes.push({ hidden: this.hidden, position: this.style.position, value });
+      this.text = value;
+    }
+  };
   const check = { hidden: false };
   const focused = [];
   const fields = {};
@@ -413,7 +421,9 @@ for (const name of ['name', 'message']) {
     const description = field.getAttribute('aria-describedby');
     s.handlers.input({ target: Object.assign(field, { value: ' Updated ' }) });
     assert.equal(s.status.textContent, '');
-    assert.equal(s.status.hidden, true);
+    assert.equal(s.status.hidden, false);
+    assert.equal(s.status.className, 'la-form-status');
+    assert.equal(s.status.style.position, 'absolute');
     assert.equal(invalid, 'true');
     assert.equal(description, help ? help + ' la-form-status' : 'la-form-status');
     assert.equal(field.getAttribute('aria-invalid'), null);
@@ -523,3 +533,34 @@ for (const [status, error] of [
     assert.equal(s.events.length, 1);
   });
 }
+
+test('the status is available before the first update and remains available after correction', async () => {
+  const s = setup({ ok: true, json: async () => ({ ok: true, accepted: true }) },
+    { payload: { message: ' ' } });
+  assert.equal(s.status.hidden, false);
+  assert.equal(s.status['aria-atomic'], 'true');
+  assert.equal(s.status.writes.filter(w => w.value).length, 0);
+  await s.submit();
+  const field = s.form.querySelector('[name="message"]');
+  s.payload.message = 'Corrected';
+  s.handlers.input({ target: Object.assign(field, { name: 'message', value: s.payload.message }) });
+  await s.submit();
+  const updates = s.status.writes.filter(w => w.value);
+  assert.equal(updates.length, 3);
+  assert.match(updates[0].value, /Please enter/);
+  assert.match(updates[1].value, /Sending/);
+  assert.match(updates[2].value, /has been received/);
+  for (const update of updates) {
+    assert.equal(update.hidden, false);
+    assert.notEqual(update.position, 'absolute');
+  }
+  assert.equal(s.requests.length, 1);
+  assert.equal(s.events.length, 1);
+});
+
+test('native fallback leaves the empty status alone', () => {
+  const s = setup(null, { noReportValidity: true });
+  assert.equal(s.status.hidden, true);
+  assert.equal(s.status.writes.length, 0);
+  assert.equal(s.handlers.submit, undefined);
+});

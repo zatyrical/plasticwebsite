@@ -28,10 +28,21 @@
         // Analytics failure must not change the enquiry's acceptance status.
       }
     }
+    // Keep the live region available before updates, without an empty grid row.
+    function clearStatus() {
+      status.textContent = '';
+      status.className = 'la-form-status';
+      status.style.position = 'absolute';
+      status.style.padding = '0';
+    }
+    clearStatus();
+    status.setAttribute('aria-atomic', 'true');
+    status.hidden = false;
     function show(message, state) {
-      status.textContent = message;
+      status.style.position = '';
+      status.style.padding = '';
       status.className = 'la-form-status ' + state;
-      status.hidden = false;
+      status.textContent = message;
     }
     // Correcting a local field does not resolve a previous delivery warning.
     var reminder = '';
@@ -45,8 +56,7 @@
       else invalidField.setAttribute('aria-describedby', previousHelp);
       invalidField = null;
       if (reminder) return show(reminder, 'error');
-      status.hidden = true;
-      status.textContent = '';
+      clearStatus();
     }
     function handleEdit(event) {
       // Editing must never clear a delivery or security warning.
