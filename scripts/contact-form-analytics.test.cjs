@@ -455,7 +455,9 @@ test('slow confirmation gives a contact option and leaves the original request i
     assert.equal(result.botResets, 1);
     assert.deepEqual(result.states[0], ['sending', lateError ? 'error' : 'sent']);
     const messages = result.states[1];
+    assert.equal(JSON.parse(result.requests[0].options.body).message, 'Mock only');
     assert.match(messages[0], /Please wait/);
+    for (const notice of messages.slice(0, 2)) assert.match(notice, /edits made while you wait are not included/i);
     assert.match(messages[1], /still waiting.*do not send.*contact Astrid/i);
     assert.match(messages[2], lateError ? /could not confirm/ : /original enquiry was received.*were not sent/);
     assert.equal(result.events.length, lateError ? 0 : 1);

@@ -62,11 +62,11 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
 
     setBlankField(null);
     setStatus('sending');
-    setMessage('Please wait while we send your enquiry.');
+    setMessage('Please wait while we send your enquiry. Edits made while you wait are not included.');
 
     // A slow connection is not a delivery failure. Keep waiting for the original receipt.
     const waitNotice = window.setTimeout(() => {
-      setMessage('We are still waiting for confirmation. Please do not send the form again. You can contact Astrid using the links below to check whether your enquiry arrived.');
+      setMessage('We are still waiting for confirmation. Edits made while you wait are not included. Please do not send the form again. To check, contact Astrid using the links below.');
     }, 30000);
     function hasPendingEdits() {
       const current = new FormData(form);
