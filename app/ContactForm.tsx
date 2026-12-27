@@ -21,6 +21,10 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
   const [pageUrl, setPageUrl] = useState('');
   const [blankField, setBlankField] = useState<string | null>(null);
 
+  // Correcting a local field does not resolve a previous delivery warning.
+  const [checkEarlier, setCheckEarlier] = useState(false);
+  const reminder = checkEarlier ? 'Please contact the clinic to check whether your earlier enquiry arrived before submitting again.' : '';
+
   useEffect(() => {
     // Identify the source page without copying query parameters or fragments into the clinic email.
     setPageUrl(`${window.location.origin}${window.location.pathname}`);
@@ -30,8 +34,8 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
     // Only a local validation notice can be resolved by typing.
     if (blankField === target.name && target.value.trim()) {
       setBlankField(null);
-      setStatus('idle');
-      setMessage('');
+      setStatus(reminder ? 'error' : 'idle');
+      setMessage(reminder);
       return;
     }
     if (status !== 'sent') return;
@@ -54,13 +58,15 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       if (!String(formData.get(field) ?? '').trim()) {
         setBlankField(field);
         setStatus('error');
-        setMessage(field === 'name' ? 'Please enter your name.' : 'Please enter your enquiry message.');
+        const prompt = field === 'name' ? 'Please enter your name.' : 'Please enter your enquiry message.';
+        setMessage(reminder ? `${prompt} ${reminder}` : prompt);
         form.querySelector<HTMLElement>(`[name="${field}"]`)?.focus();
         return;
       }
     }
 
     setBlankField(null);
+    setCheckEarlier(false);
     setStatus('sending');
     setMessage('Please wait while we send your enquiry. Edits made while you wait are not included.');
 
@@ -76,6 +82,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
     }
 
     function uncertainReceipt(notice: string) {
+      setCheckEarlier(true);
       try {
         return hasPendingEdits() ? `${notice} Changes you made while waiting were not sent.` : notice;
       } catch {
@@ -127,6 +134,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       // The earlier attempt may still be pending. This one did not forward any corrections.
       if (response.status === 409 && detail === data?.error &&
           detail === 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.') {
+        setCheckEarlier(true);
         setMessage('A similar enquiry was submitted recently. This attempt was not sent. Your details are still here. Please contact the clinic to check whether the earlier enquiry arrived or to update your details.');
         return;
       }

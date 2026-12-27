@@ -60,7 +60,7 @@ test('analytics exception is contained', () => {
 });
 
 async function submit({ editAfterReceipt, initialFields, slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
-  const states = [[], [], [], []];
+  const states = [[], [], [], [], []];
   const events = [];
   const requests = [];
   let resets = 0;
@@ -156,7 +156,8 @@ async function submit({ editAfterReceipt, initialFields, slowPhase, hydrate = fa
     hook = 0;
     return component({}).props.children;
   }
-  return { rerender, focused, states, events, requests, resets, botResets, prevented, formProps: rendered.props };
+  function resubmit() { hook = 0; return component({}).props.onSubmit({ preventDefault() {}, currentTarget: form }); }
+  return { form, resubmit, rerender, focused, states, events, requests, resets, botResets, prevented, formProps: rendered.props };
 }
 
 for (const [field, value] of [['name', '   '], ['message', '\n \t\n']]) {
@@ -539,5 +540,27 @@ for (const errorMessage of [
       const other = await submit({ ...failure, ...change });
       assert.match(other.states[1].at(-1), /before submitting again/);
     }
+  });
+}
+
+for (const [label, options] of [
+  ['unconfirmed', { networkError: true }],
+  ['duplicate', { responseOk: false, responseStatus: 409, errorMessage: 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.' }]
+]) {
+  test(label + ' advice survives a locally blocked edit and correction', async () => {
+    const s = await submit(options);
+    const status = () => s.rerender().find(node => node?.props?.role === 'status').props.children;
+    for (const name of ['message', 'name']) {
+      s.form.fields[name] = ' ';
+      await s.resubmit();
+      assert.match(status(), /Please enter/);
+      assert.match(status(), /check.*earlier enquiry/i);
+      s.form.fields[name] = 'Correction';
+      findInput(s.rerender(), name).onChange({ target: { name, value: 'Correction' } });
+      assert.doesNotMatch(status(), /Please enter/);
+      assert.match(status(), /check.*earlier enquiry/i);
+    }
+    assert.equal(s.requests.length, 1);
+    assert.equal(s.events.length + s.resets, 0);
   });
 }
