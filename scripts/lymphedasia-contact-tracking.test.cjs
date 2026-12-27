@@ -174,11 +174,26 @@ test('HTTP and transport uncertainty ask for confirmation before another submiss
   }
 });
 
-test('definite validation, blocked-link, duplicate and throttling responses explain the next step without losing fields or counting a lead', async () => {
+test('a duplicate does not confirm delivery or forward corrected contact details', async () => {
+  const error = 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.';
+  const s = setup({ ok: false, status: 409, json: async () => ({ error }) }, { payload: { phone: 'corrected' } });
+  const pending = s.submit();
+  s.payload.phone = 'changed again';
+  await pending;
+  assert.match(s.status.textContent, /This attempt was not sent/);
+  assert.match(s.status.textContent, /contact the clinic to check whether the earlier enquiry arrived or to update your details/);
+  assert.equal(s.status.className, 'la-form-status error');
+  assert.equal(s.form.resets, 0);
+  assert.equal(s.button.disabled, false);
+  assert.equal(s.requests.length, 1);
+  assert.equal(s.events.length, 0);
+  assert.equal(s.form.botResets, 1);
+});
+
+test('definite validation, blocked-link and throttling responses explain the next step without losing fields or counting a lead', async () => {
   for (const [code, error] of [
     [400, 'Please provide a valid email address.'],
     [403, 'Please submit your enquiry from the clinic website.'],
-    [409, 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.'],
     [413, 'Invalid enquiry format or size.'],
     [422, 'This message contains a promotional link that cannot be submitted. Please remove it or contact the clinic using the contact details below.'],
     [429, 'Too many enquiries were submitted recently. Please wait 15 minutes or contact the clinic directly.']
@@ -304,6 +319,7 @@ test('explicit pre-delivery failure tells the visitor that nothing was sent', as
 test('a different status, ambiguous text or conflicting receipt cannot certify non-delivery', async () => {
   const error = 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.';
   for (const [status, body] of [
+    [409, { error: 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.', accepted: true }],
     [502, { error }], [503, { error: error + ' Try again.' }],
     [503, { error, accepted: true }], [503, { error, ok: true }]
   ]) {
