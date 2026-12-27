@@ -54,6 +54,8 @@
       var blockedAttempt = false;
       var loadError = 'The security check could not load. Please contact the clinic using the links below.';
       function show(text, notice) {
+        // A late callback from a removed widget must not overwrite a remounted form's notice.
+        if (records.get(node) !== record) return;
         unavailableNotice = notice || '';
         status.textContent = text;
       }

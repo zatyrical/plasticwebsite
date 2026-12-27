@@ -221,3 +221,42 @@ test('a slow download that ultimately fails keeps the clinic option and stays bl
   assert.deepEqual(s.submit(), { blocked: true, stopped: true });
   assert.deepEqual(s.calls, []);
 });
+
+test('a retired check cannot replace the current form’s blocked submission notice', async () => {
+  const s = setup();
+  await flush();
+  const retired = s.options;
+  s.listeners['enquiry-bot-check:remove']({ detail: s.node });
+  s.listeners['enquiry-bot-check:mount']();
+  await flush();
+  assert.notEqual(s.options, retired);
+  assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+  const notice = s.status.textContent;
+  assert.match(notice, /This attempt was not sent/);
+  retired.callback();
+  assert.equal(s.status.textContent, notice);
+  assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+  s.complete();
+  assert.match(s.status.textContent, /blocked attempt was not sent/);
+  assert.deepEqual(s.submit(), { blocked: false, stopped: false });
+});
+
+test('a retired check cannot report expiry or failure for a new completed check', async () => {
+  const s = setup();
+  await flush();
+  const retired = s.options;
+  s.listeners['enquiry-bot-check:remove']({ detail: s.node });
+  s.listeners['enquiry-bot-check:mount']();
+  await flush();
+  s.complete();
+  const notice = s.status.textContent;
+  assert.match(notice, /Security check complete/);
+  retired['expired-callback']();
+  assert.equal(s.status.textContent, notice);
+  retired['error-callback']();
+  assert.equal(s.status.textContent, notice);
+  s.expire();
+  assert.match(s.status.textContent, /expired/);
+  assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+  assert.deepEqual(s.calls, ['render', 'remove', 'render']);
+});
