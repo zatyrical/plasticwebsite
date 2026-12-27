@@ -356,6 +356,7 @@ test('unreadable failure keeps edits and cautions before another submission', as
 test('ambiguous failures never invite a duplicate submission even with a short error', async () => {
   for (const [responseStatus, errorMessage, extraFields] of [
     [500, 'Retry now.'], [502, 'Please send again.'], [503, 'Service unavailable. Please retry.'],
+    [409, 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.', { accepted: true }],
     [409, 'Try again.'], [422, 'Please submit again.', { accepted: true }], [400, 'Retry.', { ok: true }]
   ]) {
     const result = await submit({ responseOk: false, responseStatus, errorMessage, extraFields, pendingEdit: { message: 'Edited' } });
@@ -368,10 +369,25 @@ test('ambiguous failures never invite a duplicate submission even with a short e
   }
 });
 
-test('validation, duplicate and security instructions still reach the visitor', async () => {
+test('a duplicate does not confirm delivery or forward corrected contact details', async () => {
+  const result = await submit({
+    responseOk: false, responseStatus: 409,
+    errorMessage: 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.',
+    initialFields: { phone: 'corrected' }, pendingEdit: { phone: 'changed again' }
+  });
+  const notice = result.states[1].at(-1);
+  assert.match(notice, /This attempt was not sent/);
+  assert.match(notice, /contact the clinic to check whether the earlier enquiry arrived or to update your details/);
+  assert.equal(result.states[0].at(-1), 'error');
+  assert.equal(result.requests.length, 1);
+  assert.equal(result.resets, 0);
+  assert.equal(result.events.length, 0);
+  assert.equal(result.botResets, 1);
+});
+
+test('validation and security instructions still reach the visitor', async () => {
   for (const [responseStatus, errorMessage] of [
     [400, 'Please provide a valid email address.'],
-    [409, 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.'],
     [422, 'Please complete the security check before submitting your enquiry.'],
     [429, 'Too many enquiries were submitted recently. Please wait 15 minutes or contact the clinic directly.'],
     [503, 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.']

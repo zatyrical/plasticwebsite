@@ -124,9 +124,14 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
         setMessage('The enquiry form is unavailable. This attempt was not sent. Your details are still here. Please contact the clinic using the links below.');
         return;
       }
+      // The earlier attempt may still be pending. This one did not forward any corrections.
+      if (response.status === 409 && detail === data?.error &&
+          detail === 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.') {
+        setMessage('A similar enquiry was submitted recently. This attempt was not sent. Your details are still here. Please contact the clinic to check whether the earlier enquiry arrived or to update your details.');
+        return;
+      }
       const validationError = [400, 403, 413, 422, 429].includes(response.status);
       const knownReceipt =
-        (response.status === 409 && detail === 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.') ||
         (response.status === 502 && detail === 'We could not confirm that your enquiry was sent. Please contact the clinic before submitting again.') ||
         (response.status === 503 && detail === 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.');
       const notice = detail && detail.length <= 400 && (validationError || knownReceipt) ? detail : '';
