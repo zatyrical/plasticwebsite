@@ -471,3 +471,27 @@ for (const error of [
     }
   });
 }
+
+for (const [label, response] of [
+  ['unconfirmed', async () => { throw Error('offline'); }],
+  ['duplicate', { ok: false, status: 409, json: async () => ({ error: 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.' }) }]
+]) {
+  test(label + ' advice survives a locally blocked edit and correction', async () => {
+    const s = setup(response);
+    await s.submit();
+    for (const name of ['message', 'name']) {
+      s.payload[name] = ' ';
+      await s.submit();
+      assert.match(s.status.textContent, /Please enter/);
+      assert.match(s.status.textContent, /check.*earlier enquiry/i);
+      const field = s.form.querySelector('[name="' + name + '"]');
+      field.value = s.payload[name] = 'Correction';
+      s.handlers.input({ target: field });
+      assert.equal(s.status.hidden, false);
+      assert.doesNotMatch(s.status.textContent, /Please enter/);
+      assert.match(s.status.textContent, /check.*earlier enquiry/i);
+    }
+    assert.equal(s.requests.length, 1);
+    assert.equal(s.events.length + s.form.resets, 0);
+  });
+}

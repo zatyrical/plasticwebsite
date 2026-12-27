@@ -33,6 +33,9 @@
       status.className = 'la-form-status ' + state;
       status.hidden = false;
     }
+    // Correcting a local field does not resolve a previous delivery warning.
+    var reminder = '';
+    var checkEarlier = 'Please contact the clinic to check whether your earlier enquiry arrived before submitting again.';
     var invalidField = null;
     var previousHelp = null;
     function clearFieldError() {
@@ -41,6 +44,7 @@
       if (previousHelp === null) invalidField.removeAttribute('aria-describedby');
       else invalidField.setAttribute('aria-describedby', previousHelp);
       invalidField = null;
+      if (reminder) return show(reminder, 'error');
       status.hidden = true;
       status.textContent = '';
     }
@@ -64,7 +68,8 @@
         !String(payload.message || '').trim() ? 'message' : null;
       clearFieldError();
       if (blank) {
-        show(blank === 'name' ? 'Please enter your name.' : 'Please enter your enquiry message.', 'error');
+        var prompt = blank === 'name' ? 'Please enter your name.' : 'Please enter your enquiry message.';
+        show(reminder ? prompt + ' ' + reminder : prompt, 'error');
         var field = form.querySelector('[name="' + blank + '"]');
         if (field) {
           invalidField = field;
@@ -82,6 +87,7 @@
         });
       }
       function showUnconfirmed() {
+        reminder = checkEarlier;
         var notice = 'We could not confirm that your enquiry was sent. Your details are still here. Please contact Astrid using the links below before submitting again.';
         try {
           if (hasPendingEdits()) notice += ' Changes you made while waiting were not sent.';
@@ -90,6 +96,7 @@
         }
         show(notice, 'error');
       }
+      reminder = '';
       sending = true;
       button.disabled = true;
       button.textContent = 'Sending…';
@@ -124,6 +131,7 @@
         // The earlier attempt may still be pending. This one did not forward any corrections.
         if (!response.ok && response.status === 409 && errorOnly &&
             result.error === 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.') {
+          reminder = checkEarlier;
           show('A similar enquiry was submitted recently. This attempt was not sent. Your details are still here. Please contact the clinic to check whether the earlier enquiry arrived or to update your details.', 'error');
           return;
         }
