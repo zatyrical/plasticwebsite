@@ -104,6 +104,9 @@
               : 'Security check complete.');
           },
           'expired-callback': function () { showIncomplete('The security check expired. Please complete a fresh check.'); },
+          'timeout-callback': function () {
+            showIncomplete('The security check timed out. Please complete a fresh check or contact the clinic using the links below.', true);
+          },
           'error-callback': showLoadError
         });
       }).catch(showLoadError);

@@ -253,10 +253,39 @@ test('a retired check cannot report expiry or failure for a new completed check'
   assert.match(notice, /Security check complete/);
   retired['expired-callback']();
   assert.equal(s.status.textContent, notice);
+  retired['timeout-callback']?.();
+  assert.equal(s.status.textContent, notice);
   retired['error-callback']();
   assert.equal(s.status.textContent, notice);
   s.expire();
   assert.match(s.status.textContent, /expired/);
   assert.deepEqual(s.submit(), { blocked: true, stopped: true });
   assert.deepEqual(s.calls, ['render', 'remove', 'render']);
+});
+
+test('interactive timeout offers a fresh check or clinic contact without inventing a submission', async () => {
+  const s = setup();
+  await flush();
+  s.options['timeout-callback']?.();
+  assert.match(s.status.textContent, /timed out.*fresh check.*contact the clinic/i);
+  assert.doesNotMatch(s.status.textContent, /sent|received/i);
+  assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+  assert.match(s.status.textContent, /This attempt was not sent.*timed out.*contact the clinic/);
+  s.complete();
+  assert.match(s.status.textContent, /blocked attempt was not sent/);
+  assert.deepEqual(s.calls, ['render']);
+  assert.deepEqual(s.submit(), { blocked: false, stopped: false });
+});
+
+test('timeout after a blocked attempt preserves its result and does not persist after recovery', async () => {
+  const s = setup();
+  await flush();
+  s.submit();
+  s.options['timeout-callback']?.();
+  assert.match(s.status.textContent, /This attempt was not sent.*timed out/);
+  s.complete();
+  assert.deepEqual(s.submit(), { blocked: false, stopped: false });
+  s.formListeners['enquiry-bot-reset'].fn();
+  assert.doesNotMatch(s.status.textContent, /timed out|not sent/);
+  assert.deepEqual(s.calls, ['render', 'reset']);
 });
