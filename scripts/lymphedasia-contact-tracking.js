@@ -96,7 +96,6 @@
         }
         show(notice, 'error');
       }
-      reminder = '';
       sending = true;
       button.disabled = true;
       button.textContent = 'Sending…';
@@ -119,12 +118,20 @@
           result.error === 'The enquiry form is not configured yet. Please try again later.' ||
           result.error === 'The security check is temporarily unavailable. Please contact the clinic directly.'
         )) {
-          show('The enquiry form is unavailable. This attempt was not sent. Your details are still here. Please contact Astrid using the links below.', 'error');
+          show('The enquiry form is unavailable. This attempt was not sent. Your details are still here. ' +
+            (reminder || 'Please contact Astrid using the links below.'), 'error');
+          return;
+        }
+        var verificationFailed = !response.ok && response.status === 503 && errorOnly &&
+          result.error === 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.';
+        // A failed check for this request says nothing about an earlier delivery.
+        if (reminder && (verificationFailed || (!response.ok && errorOnly && response.status === 422 &&
+            result.error.trim() === 'The security check expired or was unsuccessful. Please complete a fresh check and submit again.'))) {
+          show('This attempt was not sent because the security check could not be completed. ' + reminder, 'error');
           return;
         }
         // Only the explicit verification failure offers a fresh check.
-        if (!response.ok && response.status === 503 && errorOnly &&
-            result.error === 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.') {
+        if (verificationFailed) {
           show('The security check could not be verified. No enquiry was sent. Your details are still here. Please try a fresh check or contact Astrid using the links below.', 'error');
           return;
         }
@@ -137,7 +144,8 @@
         }
         var validation = [400, 403, 413, 422, 429].indexOf(response.status) !== -1;
         if (!response.ok && errorOnly && validation && result.error.trim() && 400 >= result.error.length) {
-          show(result.error.trim() + ' Your details are still here. You can also contact Astrid using the links below.', 'error');
+          show(result.error.trim() + ' Your details are still here. ' +
+            (reminder || 'You can also contact Astrid using the links below.'), 'error');
           return;
         }
         if (!response.ok || !result || result.ok !== true || typeof result.accepted !== 'boolean' ||
@@ -145,6 +153,7 @@
           showUnconfirmed();
           return;
         }
+        reminder = '';
         sent = true;
         if (hasPendingEdits()) {
           show('Your original enquiry was received. This is not an appointment confirmation. Changes you made while sending were not sent. Please contact Astrid using the links below to update your details.', 'sent');

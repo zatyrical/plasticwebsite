@@ -495,3 +495,31 @@ for (const [label, response] of [
     assert.equal(s.events.length + s.form.resets, 0);
   });
 }
+
+for (const [status, error] of [
+  [422, 'The security check expired or was unsuccessful. Please complete a fresh check and submit again.'],
+  [503, 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.'],
+  [400, 'Please provide a valid email address.']
+]) {
+  test('a rejected follow-up cannot resolve an earlier uncertain receipt: ' + status, async () => {
+    let attempts = 0;
+    const next = async () => {
+      if (++attempts === 1) throw Error('no receipt');
+      if (attempts === 2) return { ok: false, status, json: async () => ({ error }) };
+      return { ok: true, status: 200, json: async () => ({ ok: true, accepted: true }) };
+    };
+    const s = setup(next);
+    await s.submit();
+    await s.submit();
+    const warning = s.status.textContent;
+    assert.match(warning, /check whether your earlier enquiry arrived/);
+    assert.match(warning, status === 400 ? /valid email/ : /security check/i);
+    assert.doesNotMatch(warning, /No enquiry was sent|and submit again|try a fresh check/i);
+    assert.equal(s.events.length, 0);
+    assert.equal(s.requests.length, 2);
+    await s.submit();
+    assert.match(s.status.textContent, /has been received/);
+    assert.doesNotMatch(s.status.textContent, /earlier enquiry/);
+    assert.equal(s.events.length, 1);
+  });
+}
