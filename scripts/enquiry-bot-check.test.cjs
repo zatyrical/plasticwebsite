@@ -135,3 +135,32 @@ test('a completed check distinguishes recovery from a submission, without carryi
     assert.equal(s.status.textContent, 'Security check complete.');
   }
 });
+
+test('a blocked submit remains unsent when the script subsequently fails', async () => {
+  const s = setup({ available: false });
+  assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+  assert.match(s.status.textContent, /This attempt was not sent.*complete the security check/);
+  s.scripts[0].onerror();
+  await flush();
+  assert.match(s.status.textContent, /This attempt was not sent.*could not load.*contact the clinic/);
+  assert.equal(s.calls.length, 0);
+});
+
+test('delayed rendering, expiry and errors retain the blocked result only until a new submission', async () => {
+  const s = setup();
+  assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+  await flush();
+  assert.match(s.status.textContent, /This attempt was not sent.*complete the security check/);
+  s.error();
+  assert.match(s.status.textContent, /This attempt was not sent.*contact the clinic/);
+  s.complete();
+  s.expire();
+  assert.match(s.status.textContent, /This attempt was not sent.*expired/);
+  s.complete();
+  assert.deepEqual(s.submit(), { blocked: false, stopped: false });
+  s.expire();
+  assert.doesNotMatch(s.status.textContent, /not sent/);
+  s.error();
+  assert.doesNotMatch(s.status.textContent, /not sent/);
+  assert.deepEqual(s.calls, ['render']);
+});

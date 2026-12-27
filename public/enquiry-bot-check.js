@@ -47,7 +47,11 @@
         checkUnavailable = Boolean(unavailable);
         status.textContent = text;
       }
-      function showLoadError() { show(loadError, true); }
+      // An asynchronous check update must not erase the result of a blocked submit.
+      function showIncomplete(text, unavailable) {
+        show((blockedAttempt ? 'This attempt was not sent. ' : '') + text, unavailable);
+      }
+      function showLoadError() { showIncomplete(loadError, true); }
       record.submit = function (event) {
         blockedAttempt = false;
         if (record.id !== undefined && window.turnstile && window.turnstile.getResponse(record.id)) return;
@@ -55,10 +59,10 @@
         event.stopImmediatePropagation();
         blockedAttempt = true;
         if (checkUnavailable) {
-          show('This attempt was not sent. ' + loadError, true);
+          showLoadError();
           return;
         }
-        show('Please complete the security check before submitting. If it does not load, contact the clinic using the links below.');
+        showIncomplete('Please complete the security check before submitting. If it does not load, contact the clinic using the links below.');
       };
       record.reset = function () {
         blockedAttempt = false;
@@ -72,7 +76,7 @@
       form.addEventListener('enquiry-bot-reset', record.reset);
       load().then(function (turnstile) {
         if (records.get(node) !== record) return;
-        show('Please complete the security check before submitting.');
+        showIncomplete('Please complete the security check before submitting.');
         record.id = turnstile.render(widget, {
           sitekey: node.dataset.sitekey,
           action: 'clinic_enquiry',
@@ -83,7 +87,7 @@
               ? 'Security check complete. The blocked attempt was not sent.'
               : 'Security check complete.');
           },
-          'expired-callback': function () { show('The security check expired. Please complete a fresh check.'); },
+          'expired-callback': function () { showIncomplete('The security check expired. Please complete a fresh check.'); },
           'error-callback': showLoadError
         });
       }).catch(showLoadError);
