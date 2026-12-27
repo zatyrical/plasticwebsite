@@ -357,13 +357,17 @@ for (const phase of ['headers', 'body']) test('a long wait for ' + phase + ' giv
   const s = setup(phase === 'headers' ? () => waiting : { ok: true, json: () => waiting });
   const pending = s.submit();
   await new Promise(resolve => setImmediate(resolve));
+  s.payload.message = 'Edits while waiting';
+  assert.equal(JSON.parse(s.requests[0].options.body).message, 'Mock enquiry');
   assert.match(s.status.textContent, /Sending your enquiry/);
+  assert.match(s.status.textContent, /edits made while you wait are not included/i);
   for (const [fn, ms] of s.timers) {
     assert.equal(ms, 30000);
     s.timers.delete(fn);
     fn();
   }
   assert.match(s.status.textContent, /still waiting.*contact Astrid/i);
+  assert.match(s.status.textContent, /edits made while you wait are not included/i);
   assert.doesNotMatch(s.status.textContent, /received|failed|try again/i);
   assert.equal(s.button.disabled, true);
   assert.equal(s.form.botResets, 0);
@@ -371,7 +375,6 @@ for (const phase of ['headers', 'body']) test('a long wait for ' + phase + ' giv
   assert.equal(s.events.length, 0);
   await s.submit();
   assert.equal(s.requests.length, 1);
-  s.payload.message = 'Edits while waiting';
   if (phase === 'headers') finish({ ok: false, status: 502, json: async () => ({}) });
   else finish({ ok: true, accepted: true });
   await pending;

@@ -93,10 +93,10 @@
       sending = true;
       button.disabled = true;
       button.textContent = 'Sending…';
-      show('Sending your enquiry…', 'sending');
+      show('Sending your enquiry… Edits made while you wait are not included.', 'sending');
       // A slow connection is not a delivery failure. Keep waiting for the original receipt.
       var waitNotice = window.setTimeout(function () {
-        show('We are still waiting for confirmation. Please do not send the form again. You can contact Astrid using the links below to check whether your enquiry arrived.', 'sending');
+        show('We are still waiting for confirmation. Edits made while you wait are not included. Please do not send the form again. To check, contact Astrid using the links below.', 'sending');
       }, 30000);
       try {
         var response = await window.fetch(form.action, {
