@@ -26,7 +26,11 @@ function setup({ available = true } = {}) {
   const document = { readyState: 'complete', querySelectorAll: () => [node],
     addEventListener: (type, fn) => { listeners[type] = fn; },
     createElement: () => ({}), head: { appendChild: script => scripts.push(script) } };
-  const context = vm.createContext({ window, document, Map, Promise, Error, setTimeout: () => 1, clearTimeout: () => {} });
+  const timers = new Map();
+  const context = vm.createContext({ window, document, Map, Promise, Error,
+    setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
+    clearTimeout(fn) { timers.delete(fn); }
+  });
   vm.runInContext(source, context);
   function submit() {
     let blocked = false, stopped = false;
@@ -34,6 +38,12 @@ function setup({ available = true } = {}) {
     return { blocked, stopped };
   }
   return { calls, scripts, status, listeners, node, formListeners, context, submit,
+    waitForScript() {
+      for (const [fn, ms] of timers) {
+        if (ms === 15000) { timers.delete(fn); fn(); }
+      }
+    },
+    finishLoading() { window.turnstile = turnstile; scripts[0].onload(); },
     complete() { token = 'mock-token'; options.callback(token); },
     expire() { token = ''; options['expired-callback'](); },
     error() { token = ''; options['error-callback'](); },
@@ -163,4 +173,51 @@ test('delayed rendering, expiry and errors retain the blocked result only until 
   s.error();
   assert.doesNotMatch(s.status.textContent, /not sent/);
   assert.deepEqual(s.calls, ['render']);
+});
+
+test('a late script can recover the existing form, but cannot send a blocked attempt', async () => {
+  const s = setup({ available: false });
+  assert.equal(s.submit().blocked, true);
+  s.waitForScript();
+  await flush();
+  assert.match(s.status.textContent, /not sent.*contact the clinic/);
+  assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+  s.finishLoading();
+  await flush();
+  assert.deepEqual(s.calls, ['render']);
+  assert.match(s.status.textContent, /not sent.*complete the security check/);
+  assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+  s.complete();
+  assert.match(s.status.textContent, /blocked attempt was not sent/);
+  assert.deepEqual(s.submit(), { blocked: false, stopped: false });
+  assert.equal(s.scripts.length, 1);
+});
+
+test('a new form shares a slow download and only the mounted form recovers', async () => {
+  const s = setup({ available: false });
+  s.waitForScript();
+  await flush();
+  s.listeners['enquiry-bot-check:remove']({ detail: s.node });
+  s.listeners['enquiry-bot-check:mount']();
+  await flush();
+  assert.match(s.status.textContent, /contact the clinic/);
+  assert.equal(s.submit().blocked, true);
+  s.finishLoading();
+  await flush();
+  assert.equal(s.scripts.length, 1);
+  assert.deepEqual(s.calls, ['render']);
+  assert.equal(s.submit().blocked, true);
+});
+
+test('a slow download that ultimately fails keeps the clinic option and stays blocked', async () => {
+  const s = setup({ available: false });
+  s.waitForScript();
+  await flush();
+  assert.equal(s.submit().blocked, true);
+  assert.match(s.status.textContent, /not sent.*contact the clinic/);
+  s.scripts[0].onerror();
+  await flush();
+  assert.match(s.status.textContent, /not sent.*could not load.*contact the clinic/);
+  assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+  assert.deepEqual(s.calls, []);
 });

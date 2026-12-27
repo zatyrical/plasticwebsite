@@ -6,20 +6,30 @@
   window.enquiryBotCheckInstalled = true;
   var records = new Map();
   var loading;
+  var slowDownload = false;
   function load() {
     if (window.turnstile) return Promise.resolve(window.turnstile);
     if (loading) return loading;
     loading = new Promise(function (resolve, reject) {
       var script = document.createElement('script');
-      var timer = setTimeout(function () { reject(new Error('Security check unavailable')); }, 15000);
+      // Offer an alternative after 15 seconds without discarding a late successful load.
+      var timer = setTimeout(function () {
+        slowDownload = true;
+        records.forEach(function (record) { record.showDelay(); });
+      }, 15000);
       script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
       script.async = true;
       script.onload = function () {
         clearTimeout(timer);
+        slowDownload = false;
         if (window.turnstile) resolve(window.turnstile);
         else reject(new Error('Security check unavailable'));
       };
-      script.onerror = function () { clearTimeout(timer); reject(new Error('Security check unavailable')); };
+      script.onerror = function () {
+        clearTimeout(timer);
+        slowDownload = false;
+        reject(new Error('Security check unavailable'));
+      };
       document.head.appendChild(script);
     });
     return loading;
@@ -40,26 +50,29 @@
       var widget = node.querySelector('[data-bot-widget]');
       if (!form || !status || !widget) return;
       var record = { form: form, id: undefined };
-      var checkUnavailable = false;
+      var unavailableNotice = '';
       var blockedAttempt = false;
       var loadError = 'The security check could not load. Please contact the clinic using the links below.';
-      function show(text, unavailable) {
-        checkUnavailable = Boolean(unavailable);
+      function show(text, notice) {
+        unavailableNotice = notice || '';
         status.textContent = text;
       }
       // An asynchronous check update must not erase the result of a blocked submit.
       function showIncomplete(text, unavailable) {
-        show((blockedAttempt ? 'This attempt was not sent. ' : '') + text, unavailable);
+        show((blockedAttempt ? 'This attempt was not sent. ' : '') + text, unavailable ? text : '');
       }
       function showLoadError() { showIncomplete(loadError, true); }
+      record.showDelay = function () {
+        showIncomplete('The security check is taking longer than usual. You can wait or contact the clinic using the links below.', true);
+      };
       record.submit = function (event) {
         blockedAttempt = false;
         if (record.id !== undefined && window.turnstile && window.turnstile.getResponse(record.id)) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         blockedAttempt = true;
-        if (checkUnavailable) {
-          showLoadError();
+        if (unavailableNotice) {
+          showIncomplete(unavailableNotice, true);
           return;
         }
         showIncomplete('Please complete the security check before submitting. If it does not load, contact the clinic using the links below.');
@@ -74,6 +87,7 @@
       records.set(node, record);
       form.addEventListener('submit', record.submit, true);
       form.addEventListener('enquiry-bot-reset', record.reset);
+      if (slowDownload) record.showDelay();
       load().then(function (turnstile) {
         if (records.get(node) !== record) return;
         showIncomplete('Please complete the security check before submitting.');
