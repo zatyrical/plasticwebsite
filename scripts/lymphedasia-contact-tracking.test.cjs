@@ -431,3 +431,24 @@ test('an uncertain receipt distinguishes unsent corrections from the original re
     }
   }
 });
+
+for (const error of [
+  'The enquiry form is not configured yet. Please try again later.',
+  'The security check is temporarily unavailable. Please contact the clinic directly.'
+]) {
+  test('only the exact unavailable response identifies an unsent attempt: ' + error, async () => {
+    const s = setup({ ok: false, status: 503, json: async () => ({ error }) });
+    await s.submit();
+    assert.match(s.status.textContent, /This attempt was not sent/);
+    assert.match(s.status.textContent, /contact Astrid/);
+    assert.doesNotMatch(s.status.textContent, /try again/i);
+    assert.equal(s.form.resets, 0);
+    assert.equal(s.requests.length, 1);
+    assert.equal(s.events.length, 0);
+    for (const [status, body] of [[502, { error }], [503, { error, accepted: true }], [503, { error: error + ' ' }]]) {
+      const other = setup({ ok: false, status, json: async () => body });
+      await other.submit();
+      assert.match(other.status.textContent, /before submitting again/);
+    }
+  });
+}

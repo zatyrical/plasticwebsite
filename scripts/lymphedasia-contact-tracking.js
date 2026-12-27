@@ -107,7 +107,15 @@
         var result = await response.json().catch(function () { return null; });
         // An error and an acknowledgement together cannot establish delivery either way.
         var errorOnly = result && typeof result.error === 'string' && Object.keys(result).length === 1;
-        // Only this exact error-only response confirms non-delivery. Other 5xx replies are uncertain.
+        // These exact service-unavailable replies occur before this attempt reaches the mail provider.
+        if (!response.ok && response.status === 503 && errorOnly && (
+          result.error === 'The enquiry form is not configured yet. Please try again later.' ||
+          result.error === 'The security check is temporarily unavailable. Please contact the clinic directly.'
+        )) {
+          show('The enquiry form is unavailable. This attempt was not sent. Your details are still here. Please contact Astrid using the links below.', 'error');
+          return;
+        }
+        // Only the explicit verification failure offers a fresh check.
         if (!response.ok && response.status === 503 && errorOnly &&
             result.error === 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.') {
           show('The security check could not be verified. No enquiry was sent. Your details are still here. Please try a fresh check or contact Astrid using the links below.', 'error');
