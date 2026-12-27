@@ -116,15 +116,19 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       // A gateway failure may follow delivery. Don't pass through arbitrary retry advice.
       const detail = typeof data?.error === 'string' && Object.keys(data).length === 1
         ? data.error.trim() : '';
+      // Both exact service-unavailable replies occur before this attempt reaches the mail provider.
+      if (response.status === 503 && detail === data?.error && (
+        detail === 'The enquiry form is not configured yet. Please try again later.' ||
+        detail === 'The security check is temporarily unavailable. Please contact the clinic directly.'
+      )) {
+        setMessage('The enquiry form is unavailable. This attempt was not sent. Your details are still here. Please contact the clinic using the links below.');
+        return;
+      }
       const validationError = [400, 403, 413, 422, 429].includes(response.status);
       const knownReceipt =
         (response.status === 409 && detail === 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.') ||
         (response.status === 502 && detail === 'We could not confirm that your enquiry was sent. Please contact the clinic before submitting again.') ||
-        (response.status === 503 && [
-          'The enquiry form is not configured yet. Please try again later.',
-          'The security check is temporarily unavailable. Please contact the clinic directly.',
-          'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.'
-        ].includes(detail));
+        (response.status === 503 && detail === 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.');
       const notice = detail && detail.length <= 400 && (validationError || knownReceipt) ? detail : '';
       setMessage(!notice || response.status === 502 ? uncertainReceipt(notice || unconfirmed) : notice);
     } catch {
