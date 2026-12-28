@@ -465,7 +465,10 @@ export default function ProcedureArticlePage({ article }: Props) {
                   </>
                 ) : null}
                 {article.slug === 'tummy-tuck-singapore' && section.id === 'diastasis' ? (
-                  <p>For more on how abdominal muscle separation is assessed when a hernia may also be present, see the <a href="https://europeanherniasociety.eu/guidelines-for-management-of-rectus-diastasis/">European Hernia Society guideline on rectus diastasis</a>.</p>
+                  <>
+                    <p>Read Dr Sun’s explanation of <Link href="/tummy-tuck-design#abdominal-wall">abdominal wall repair for diastasis recti</Link>.</p>
+                    <p>For more on how abdominal muscle separation is assessed when a hernia may also be present, see the <a href="https://europeanherniasociety.eu/guidelines-for-management-of-rectus-diastasis/">European Hernia Society guideline on rectus diastasis</a>.</p>
+                  </>
                 ) : null}
                 {article.slug === 'tummy-tuck-singapore' && section.id === 'recovery' ? (
                   <>
