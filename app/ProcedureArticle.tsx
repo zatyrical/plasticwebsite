@@ -11,6 +11,11 @@ type Props = {
   article: ProcedureArticle;
 };
 
+// Keep the process shortcut tied to the existing answer, not its position in the FAQ list.
+const augmentationProcess = procedureArticleList
+  .find((item) => item.slug === 'breast-augmentation-singapore')
+  ?.faqs.find((faq) => faq.question === 'What happens during breast augmentation surgery in Singapore?');
+
 const establishedArticles = [
   {
     title: 'Compression and Recovery After Liposuction',
@@ -346,6 +351,9 @@ export default function ProcedureArticlePage({ article }: Props) {
               <nav aria-labelledby="procedure-contents-heading">
                 <h2 id="procedure-contents-heading">On this page</h2>
                 <ul>
+                  {article.slug === 'breast-augmentation-singapore' && augmentationProcess ? (
+                    <li><a href="#augmentation-procedure">What happens during surgery?</a></li>
+                  ) : null}
                   {article.sections.map((section) => (
                     <li key={section.id}><a href={`#${section.id}`}>{section.heading}</a></li>
                   ))}
@@ -472,6 +480,9 @@ export default function ProcedureArticlePage({ article }: Props) {
                     <p>If your plan includes a drain, ask who will show you how to care for it and whom to contact with questions. Follow your surgical team’s instructions and see the <a href="https://www.plasticsurgery.org/cosmetic-procedures/tummy-tuck/recovery">ASPS tummy tuck recovery guidance</a> for general background.</p>
                     <p><a href="#enquire">Enquire about a tummy tuck assessment</a> to discuss how recovery may fit around your work and childcare.</p>
                   </>
+                ) : null}
+                {article.slug === 'breast-augmentation-singapore' && section.id === 'recovery' ? (
+                  <p>The rapid recovery guide explains <Link href="/24-hour-rapid-recovery-breast-augmentation-singapore#pain-relief">how pain is managed at home after breast augmentation</Link>.</p>
                 ) : null}
                 {['asian-rhinoplasty-singapore', 'rib-rhinoplasty-singapore', 'breast-augmentation-singapore', 'body-contouring-liposuction-singapore', 'tummy-tuck-singapore', 'face-neck-lift-singapore'].includes(article.slug) && section.id === 'recovery' ? (
                   <p>Comparing overseas clinics? Read the <Link href="/plastic-surgery-overseas-safety-singapore">plastic surgery in Korea and overseas follow-up checklist</Link> to prepare questions about anaesthesia arrangements, records and in-person care after returning to Singapore.</p>
@@ -618,7 +629,12 @@ export default function ProcedureArticlePage({ article }: Props) {
                   <p>If avoiding an implant or discussing modest contour refinement is part of the consultation, the <Link href="/fat-grafting-singapore">fat grafting guide</Link> explains donor- and recipient-site assessment, recovery at both sites and important volume limitations. Reading it does not mean fat transfer is suitable or planned.</p>
                 ) : null}
                 {article.slug === 'breast-aesthetic-surgery-singapore' && section.id === 'augmentation' ? (
-                  <p>For a focused discussion of implant sizing, placement, screening, cost factors and long-term follow-up, read the <Link href="/breast-augmentation-singapore">breast augmentation and implant-planning guide</Link>.</p>
+                  <>
+                    <p>For a focused discussion of implant sizing, placement, screening, cost factors and long-term follow-up, read the <Link href="/breast-augmentation-singapore">breast augmentation and implant-planning guide</Link>.</p>
+                    {augmentationProcess ? (
+                      <p>See <Link href="/breast-augmentation-singapore#augmentation-procedure">what happens during breast augmentation surgery</Link>.</p>
+                    ) : null}
+                  </>
                 ) : null}
                 {article.slug === 'breast-aesthetic-surgery-singapore' && section.id === 'rapid-recovery-augmentation' ? (
                   <p>The <Link href="/24-hour-rapid-recovery-breast-augmentation-singapore">rapid recovery breast augmentation guide</Link> explains patient selection, early movement, activity limits and why 24 hours is not a guaranteed recovery timeline.</p>
@@ -672,7 +688,11 @@ export default function ProcedureArticlePage({ article }: Props) {
 
             <h2 id="faq">FAQs</h2>
             {article.faqs.map((faq) => (
-              <section className="article-faq-card" key={faq.question}>
+              <section
+                className="article-faq-card"
+                key={faq.question}
+                id={article.slug === 'breast-augmentation-singapore' && faq.question === augmentationProcess?.question ? 'augmentation-procedure' : undefined}
+              >
                 <h3>{faq.question}</h3>
                 <p>{faq.answer}</p>
               </section>
