@@ -40,7 +40,12 @@ function setup(fetchResponse, overrides = {}) {
     clearTimeout(fn) { timers.delete(fn); },
     location: { origin: 'https://lymphedasia.com', pathname: '/contact/', href: 'https://lymphedasia.com/contact/?private=ignored' },
     fetch: async (url, options) => { requests.push({ url, options }); return typeof fetchResponse === 'function' ? fetchResponse() : fetchResponse; },
-    FormData: class { entries() { return Object.entries(payload); } },
+    FormData: class {
+      entries() {
+        if (overrides.readFailure?.active) throw new Error('Private form read error');
+        return Object.entries(payload);
+      }
+    },
     gtag: (...args) => events.push(args), ...overrides.window };
   const document = { readyState: 'complete', getElementById: id => id === 'la-contact-form' ? form : status };
   const context = vm.createContext({ window, document, FormData: window.FormData, URL, Event });
@@ -624,5 +629,43 @@ test('correcting a local field keeps the last wait advice until another response
     assert.match(read(), /has been received/);
     assert.doesNotMatch(read(), /15 minutes|earlier enquiry/);
     assert.equal(s.events.length, 1);
+  }
+});
+
+test('a local read failure explains that nothing was sent this time without erasing earlier advice', async () => {
+  for (const earlier of [false, true]) {
+    const replies = [
+      { ok: false, status: 502, json: async () => ({}) },
+      { ok: false, status: 429, json: async () => ({ error: 'Too many enquiries were submitted recently. Please wait 15 minutes or contact the clinic directly.' }) },
+      { ok: true, status: 200, json: async () => ({ ok: true, accepted: true }) }
+    ];
+    const readFailure = { active: !earlier };
+    const s = setup(async () => replies.shift(), { readFailure });
+    const send = s.submit;
+    const read = () => s.status.textContent;
+    const fields = s.payload;
+    await send();
+    if (earlier) {
+      await send();
+      readFailure.active = true;
+      await send();
+    }
+    assert.match(read(), /This attempt was not sent/);
+    assert.match(read(), /contact the clinic/i);
+    assert.doesNotMatch(read(), /Private form read error/);
+    assert.equal(/earlier enquiry/.test(read()), earlier);
+    assert.equal(/15 minutes/.test(read()), earlier);
+    assert.equal(s.requests.length, earlier ? 2 : 0);
+    assert.equal(s.events.length, 0);
+    assert.equal(s.form.resets, 0);
+    assert.equal(s.button.disabled, false);
+    assert.equal(fields.message, 'Mock enquiry');
+    if (!earlier) {
+      readFailure.active = false;
+      replies.splice(0, 2);
+      await send();
+      assert.equal(s.requests.length, 1);
+      assert.equal(s.events.length, 1);
+    }
   }
 });

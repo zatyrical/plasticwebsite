@@ -73,7 +73,17 @@
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
       if (sending || sent || !form.reportValidity()) return;
-      var payload = Object.fromEntries(new FormData(form).entries());
+      var payload, body;
+      try {
+        payload = Object.fromEntries(new FormData(form).entries());
+        body = JSON.stringify(payload);
+      } catch (_) {
+        // No request has started. Keep any warning about a previous attempt.
+        clearFieldError();
+        show('We could not read the form. This attempt was not sent. Your details are still here. ' +
+          (waitAdvice || reminder || 'Please contact the clinic using the links below.'), 'error');
+        return;
+      }
       if (String(payload.website || '').trim()) return;
       // Native required accepts whitespace; the clinic trims these fields before validation.
       var blank = !String(payload.name || '').trim() ? 'name' :
@@ -122,7 +132,7 @@
         var response = await window.fetch(form.action, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+          body: body
         });
         var result = await response.json().catch(function () { return null; });
         // An error and an acknowledgement together cannot establish delivery either way.
