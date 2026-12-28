@@ -156,6 +156,11 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
         setMessage('A similar enquiry was submitted recently. This attempt was not sent. Your details are still here. Please contact the clinic to check whether the earlier enquiry arrived or to update your details.');
         return;
       }
+      if (reminder && response.status === 429 && detail === data?.error &&
+          detail === 'Too many enquiries were submitted recently. Please wait 15 minutes or contact the clinic directly.') {
+        setMessage(`Too many recent enquiries. This attempt was not sent. Your details are still here. ${reminder} If you need to submit again, wait at least 15 minutes.`);
+        return;
+      }
       const validationError = [400, 403, 413, 422, 429].includes(response.status);
       const knownReceipt =
         (response.status === 502 && detail === 'We could not confirm that your enquiry was sent. Please contact the clinic before submitting again.') ||
