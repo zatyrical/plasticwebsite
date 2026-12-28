@@ -27,6 +27,10 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
   const [retainedReceipt, setRetainedReceipt] = useState(false);
   const reminder = checkEarlier ? 'Please contact the clinic to check whether your earlier enquiry arrived before submitting again.' : '';
 
+  // A local correction doesn't start a new waiting period or clear the last 429.
+  const [waitAdvice, setWaitAdvice] = useState('');
+  const localAdvice = waitAdvice || reminder;
+
   useEffect(() => {
     // Identify the source page without copying query parameters or fragments into the clinic email.
     setPageUrl(`${window.location.origin}${window.location.pathname}`);
@@ -36,8 +40,8 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
     // Only a local validation notice can be resolved by typing.
     if (blankField === target.name && target.value.trim()) {
       setBlankField(null);
-      setStatus(reminder ? 'error' : 'idle');
-      setMessage(reminder);
+      setStatus(localAdvice ? 'error' : 'idle');
+      setMessage(localAdvice);
       return;
     }
     if (status !== 'sent') return;
@@ -65,13 +69,14 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
         setBlankField(field);
         setStatus('error');
         const prompt = field === 'name' ? 'Please enter your name.' : 'Please enter your enquiry message.';
-        setMessage(reminder ? `${prompt} ${reminder}` : prompt);
+        setMessage(localAdvice ? `${prompt} ${localAdvice}` : prompt);
         form.querySelector<HTMLElement>(`[name="${field}"]`)?.focus();
         return;
       }
     }
 
     setBlankField(null);
+    setWaitAdvice('');
     setStatus('sending');
     setMessage('Please wait while we send your enquiry. Edits made while you wait are not included.');
 
@@ -156,10 +161,14 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
         setMessage('A similar enquiry was submitted recently. This attempt was not sent. Your details are still here. Please contact the clinic to check whether the earlier enquiry arrived or to update your details.');
         return;
       }
-      if (reminder && response.status === 429 && detail === data?.error &&
+      if (response.status === 429 && detail === data?.error &&
           detail === 'Too many enquiries were submitted recently. Please wait 15 minutes or contact the clinic directly.') {
-        setMessage(`Too many recent enquiries. This attempt was not sent. Your details are still here. ${reminder} If you need to submit again, wait at least 15 minutes.`);
-        return;
+        setWaitAdvice(reminder ? `${reminder} If you need to submit again, wait at least 15 minutes from your last submission attempt.` :
+          'Wait at least 15 minutes from your last submission attempt before trying again, or contact the clinic directly.');
+        if (reminder) {
+          setMessage(`Too many recent enquiries. This attempt was not sent. Your details are still here. ${reminder} If you need to submit again, wait at least 15 minutes.`);
+          return;
+        }
       }
       const validationError = [400, 403, 413, 422, 429].includes(response.status);
       const knownReceipt =
