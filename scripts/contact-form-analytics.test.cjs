@@ -59,7 +59,7 @@ test('analytics exception is contained', () => {
   assert.doesNotThrow(() => tracker({ location, gtag: () => { throw new Error('mock analytics unavailable'); } })(true, { accepted: true }));
 });
 
-async function submit({ fetchResponse, editAfterReceipt, initialFields, slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
+async function submit({ cleanupFailure, fetchResponse, editAfterReceipt, initialFields, slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
   const states = [[], [], [], [], []];
   const events = [];
   const requests = [];
@@ -88,7 +88,10 @@ async function submit({ fetchResponse, editAfterReceipt, initialFields, slowPhas
   };
   const element = (type, props) => ({ type, props });
   class MockFormData {
-    constructor(form) { this.fields = { ...form.fields }; }
+    constructor(form) {
+      if (cleanupFailure === 'read' && requests.length) throw new Error('Cannot reread form');
+      this.fields = { ...form.fields };
+    }
     get(name) { return this.fields[name] ?? null; }
     entries() { return Object.entries(this.fields)[Symbol.iterator](); }
   }
@@ -98,7 +101,10 @@ async function submit({ fetchResponse, editAfterReceipt, initialFields, slowPhas
     querySelector: selector => ({ focus: () => focused.push(selector) }),
     dispatchEvent: (event) => { if (event.type === 'enquiry-bot-reset') botResets++; },
     fields: { name: 'Synthetic test', email: 'example@invalid.test', message: 'Mock only', enquiryType: 'Lymphedema / LVA surgery', website: '', ...initialFields },
-    reset: () => { resets++; }
+    reset: () => {
+      if (cleanupFailure === 'reset') throw new Error('Cannot reset form');
+      resets++;
+    }
   };
   const missingGlobals = {};
   if (missingApi === 'fetch') missingGlobals.fetch = undefined;
@@ -590,5 +596,19 @@ for (const [status, error] of [
     assert.match(s.states[1].at(-1), /has been received/);
     assert.doesNotMatch(s.states[1].at(-1), /earlier enquiry/);
     assert.equal(s.events.length, 1);
+  });
+}
+
+for (const cleanupFailure of ['read', 'reset']) {
+  test('a failed post-receipt ' + cleanupFailure + ' cannot reverse acceptance', async () => {
+    for (const accepted of [true, false]) {
+      const r = await submit({ cleanupFailure, accepted });
+      assert.equal(r.states[0].at(-1), 'sent');
+      assert.match(r.states[1].at(-1), /received.*not an appointment confirmation.*contact the clinic/i);
+      assert.equal(r.requests.length, 1);
+      assert.equal(r.events.length, accepted ? 1 : 0);
+      assert.equal(r.resets, 0);
+      assert.equal(r.botResets, 1);
+    }
   });
 }

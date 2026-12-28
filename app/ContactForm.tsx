@@ -108,13 +108,23 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       }
 
       if (response.ok) {
-        const edited = hasPendingEdits();
+        // Local cleanup cannot undo the service's acknowledgement.
+        let edited: boolean | null = null;
+        try {
+          edited = hasPendingEdits();
+          if (!edited) form.reset();
+        } catch {
+          edited = null;
+        }
         setCheckEarlier(false);
-        if (!edited) form.reset();
         setStatus('sent');
-        setMessage(edited
-          ? 'Your original enquiry was received. This is not an appointment confirmation. Changes you made while sending were not sent. Please contact the clinic to update your details.'
-          : 'Thank you. Your enquiry has been received. This is not an appointment confirmation. The clinic team will respond through the contact details provided.');
+        if (edited === null) {
+          setMessage('Your original enquiry was received. This is not an appointment confirmation. Please contact the clinic to make changes rather than sending the form again.');
+        } else if (edited) {
+          setMessage('Your original enquiry was received. This is not an appointment confirmation. Changes you made while sending were not sent. Please contact the clinic to update your details.');
+        } else {
+          setMessage('Thank you. Your enquiry has been received. This is not an appointment confirmation. The clinic team will respond through the contact details provided.');
+        }
         trackAcceptedEnquiry(response.ok, data);
         return;
       }
