@@ -47,6 +47,8 @@
     // Correcting a local field does not resolve a previous delivery warning.
     var reminder = '';
     var checkEarlier = 'Please contact the clinic to check whether your earlier enquiry arrived before submitting again.';
+    // A local correction doesn't start a new waiting period or clear the last 429.
+    var waitAdvice = '';
     var invalidField = null;
     var previousHelp = null;
     function clearFieldError() {
@@ -55,7 +57,7 @@
       if (previousHelp === null) invalidField.removeAttribute('aria-describedby');
       else invalidField.setAttribute('aria-describedby', previousHelp);
       invalidField = null;
-      if (reminder) return show(reminder, 'error');
+      if (waitAdvice || reminder) return show(waitAdvice || reminder, 'error');
       clearStatus();
     }
     function handleEdit(event) {
@@ -79,7 +81,8 @@
       clearFieldError();
       if (blank) {
         var prompt = blank === 'name' ? 'Please enter your name.' : 'Please enter your enquiry message.';
-        show(reminder ? prompt + ' ' + reminder : prompt, 'error');
+        var localAdvice = waitAdvice || reminder;
+        show(localAdvice ? prompt + ' ' + localAdvice : prompt, 'error');
         var field = form.querySelector('[name="' + blank + '"]');
         if (field) {
           invalidField = field;
@@ -106,6 +109,7 @@
         }
         show(notice, 'error');
       }
+      waitAdvice = '';
       sending = true;
       button.disabled = true;
       button.textContent = 'Sending…';
@@ -152,11 +156,15 @@
           show('A similar enquiry was submitted recently. This attempt was not sent. Your details are still here. Please contact the clinic to check whether the earlier enquiry arrived or to update your details.', 'error');
           return;
         }
-        if (reminder && !response.ok && response.status === 429 && errorOnly &&
+        if (!response.ok && response.status === 429 && errorOnly &&
             result.error === 'Too many enquiries were submitted recently. Please wait 15 minutes or contact the clinic directly.') {
-          show('Too many recent enquiries. This attempt was not sent. Your details are still here. ' +
-            reminder + ' If you need to submit again, wait at least 15 minutes.', 'error');
-          return;
+          waitAdvice = reminder ? reminder + ' If you need to submit again, wait at least 15 minutes from your last submission attempt.' :
+            'Wait at least 15 minutes from your last submission attempt before trying again, or contact the clinic directly.';
+          if (reminder) {
+            show('Too many recent enquiries. This attempt was not sent. Your details are still here. ' +
+              reminder + ' If you need to submit again, wait at least 15 minutes.', 'error');
+            return;
+          }
         }
         var validation = [400, 403, 413, 422, 429].indexOf(response.status) !== -1;
         if (!response.ok && errorOnly && validation && result.error.trim() && 400 >= result.error.length) {

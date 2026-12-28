@@ -591,3 +591,38 @@ for (const failure of ['read', 'reset']) {
     }
   });
 }
+
+test('correcting a local field keeps the last wait advice until another response', async () => {
+  for (const earlier of [false, true]) {
+    const replies = [
+      { ok: false, status: 429, json: async () => ({ error: 'Too many enquiries were submitted recently. Please wait 15 minutes or contact the clinic directly.' }) },
+      { ok: true, status: 200, json: async () => ({ ok: true, accepted: true }) }
+    ];
+    if (earlier) replies.unshift({ ok: false, status: 502, json: async () => ({}) });
+    const s = setup(async () => replies.shift());
+    const send = s.submit;
+    const read = () => s.status.textContent;
+    const inputs = s.payload;
+    await send();
+    if (earlier) await send();
+    assert.match(read(), /15 minutes/);
+    for (const name of ['message', 'name']) {
+      inputs[name] = ' ';
+      await send();
+      assert.match(read(), /Please enter/);
+      assert.match(read(), /15 minutes/);
+      inputs[name] = 'Corrected';
+      const field = s.form.querySelector('[name="' + name + '"]');
+      s.handlers.input({ target: Object.assign(field, { name, value: inputs[name] }) });
+      assert.doesNotMatch(read(), /Please enter/);
+      assert.match(read(), /15 minutes/);
+      assert.equal(/earlier enquiry/.test(read()), earlier);
+    }
+    assert.equal(s.requests.length, earlier ? 2 : 1);
+    assert.equal(s.events.length, 0);
+    await send();
+    assert.match(read(), /has been received/);
+    assert.doesNotMatch(read(), /15 minutes|earlier enquiry/);
+    assert.equal(s.events.length, 1);
+  }
+});
