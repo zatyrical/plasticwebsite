@@ -253,6 +253,8 @@ test('a retired check cannot report expiry or failure for a new completed check'
   assert.match(notice, /Security check complete/);
   retired['expired-callback']();
   assert.equal(s.status.textContent, notice);
+  retired['unsupported-callback']?.();
+  assert.equal(s.status.textContent, notice);
   retired['timeout-callback']?.();
   assert.equal(s.status.textContent, notice);
   retired['error-callback']();
@@ -289,3 +291,18 @@ test('timeout after a blocked attempt preserves its result and does not persist 
   assert.doesNotMatch(s.status.textContent, /timed out|not sent/);
   assert.deepEqual(s.calls, ['render', 'reset']);
 });
+
+for (const attempted of [false, true]) {
+  test(`unsupported browser offers clinic contact ${attempted ? 'after' : 'before'} a blocked attempt`, async () => {
+    const s = setup();
+    await flush();
+    if (attempted) assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+    s.options['unsupported-callback']?.();
+    const reason = 'The security check does not work in this browser. Please contact the clinic using the links below.';
+    const blocked = 'This attempt was not sent. ' + reason;
+    assert.equal(s.status.textContent, attempted ? blocked : reason);
+    assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+    assert.equal(s.status.textContent, blocked);
+    assert.deepEqual(s.calls, ['render']);
+  });
+}

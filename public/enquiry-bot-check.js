@@ -107,6 +107,9 @@
           'timeout-callback': function () {
             showIncomplete('The security check timed out. Please complete a fresh check or contact the clinic using the links below.', true);
           },
+          'unsupported-callback': function () {
+            showIncomplete('The security check does not work in this browser. Please contact the clinic using the links below.', true);
+          },
           'error-callback': showLoadError
         });
       }).catch(showLoadError);
