@@ -47,6 +47,16 @@ const failures = [];
 let checkedLinks = 0;
 
 for (const [sourceRoute, page] of pages) {
+  // The compression guide still needs its enquiry heading offset before switching (#401).
+  const useLocalForm = sourceRoute !== '/compression-foam-lymphatic-massage-after-liposuction'
+    && /<form\b[^>]*\bclass="contact-form"/.test(page.html);
+  const expected = useLocalForm ? (page.ids.has('enquire') ? '#enquire' : '#contact') : '/#contact';
+  const footer = page.html.match(/<footer\b[^>]*\bclass="footer"[^>]*>([\s\S]*?)<\/footer>/)?.[1] ?? '';
+  const links = [...footer.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>Enquire<\/a>/g)];
+  if (links.length !== 1 || links[0][1] !== expected) {
+    failures.push(`${sourceRoute}: expected one footer Enquire link to ${expected}`);
+  }
+
   for (const match of page.html.matchAll(/\shref="([^"]*#[^"]+)"/g)) {
     const href = match[1].replaceAll('&amp;', '&');
     if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('//')) continue;
