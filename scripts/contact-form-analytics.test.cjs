@@ -59,7 +59,7 @@ test('analytics exception is contained', () => {
   assert.doesNotThrow(() => tracker({ location, gtag: () => { throw new Error('mock analytics unavailable'); } })(true, { accepted: true }));
 });
 
-async function submit({ cleanupFailure, fetchResponse, editAfterReceipt, initialFields, slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
+async function submit({ readFailure, cleanupFailure, fetchResponse, editAfterReceipt, initialFields, slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
   const states = [[], [], [], [], [], [], []];
   const events = [];
   const requests = [];
@@ -89,6 +89,7 @@ async function submit({ cleanupFailure, fetchResponse, editAfterReceipt, initial
   const element = (type, props) => ({ type, props });
   class MockFormData {
     constructor(form) {
+      if (readFailure?.active) throw new Error('Private form read error');
       if (cleanupFailure === 'read' && requests.length) throw new Error('Cannot reread form');
       this.fields = { ...form.fields };
     }
@@ -692,5 +693,42 @@ test('correcting a local field keeps the last wait advice until another response
     assert.match(read(), /has been received/);
     assert.doesNotMatch(read(), /15 minutes|earlier enquiry/);
     assert.equal(s.events.length, 1);
+  }
+});
+
+test('a local read failure explains that nothing was sent this time without erasing earlier advice', async () => {
+  for (const earlier of [false, true]) {
+    const replies = [
+      { ok: false, status: 502, json: async () => ({}) },
+      { ok: false, status: 429, json: async () => ({ error: 'Too many enquiries were submitted recently. Please wait 15 minutes or contact the clinic directly.' }) },
+      { ok: true, status: 200, json: async () => ({ ok: true, accepted: true }) }
+    ];
+    const readFailure = { active: !earlier };
+    const s = await submit({ readFailure, fetchResponse: async () => replies.shift() });
+    const send = s.resubmit;
+    const read = () => s.states[1].at(-1);
+    const fields = s.form.fields;
+    if (earlier) {
+      await send();
+      readFailure.active = true;
+      await send();
+    }
+    assert.match(read(), /This attempt was not sent/);
+    assert.match(read(), /contact the clinic/i);
+    assert.doesNotMatch(read(), /Private form read error/);
+    assert.equal(/earlier enquiry/.test(read()), earlier);
+    assert.equal(/15 minutes/.test(read()), earlier);
+    assert.equal(s.requests.length, earlier ? 2 : 0);
+    assert.equal(s.events.length, 0);
+    assert.equal(s.resets, 0);
+    assert.equal(s.rerender().find(node => node?.type === 'button').props.disabled, false);
+    assert.equal(fields.message, 'Mock only');
+    if (!earlier) {
+      readFailure.active = false;
+      replies.splice(0, 2);
+      await send();
+      assert.equal(s.requests.length, 1);
+      assert.equal(s.events.length, 1);
+    }
   }
 });

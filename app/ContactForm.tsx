@@ -61,7 +61,19 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
 
     event.preventDefault();
     const form = event.currentTarget;
-    const formData = new FormData(form);
+    let formData: FormData;
+    let body: string;
+    try {
+      formData = new FormData(form);
+      body = JSON.stringify(Object.fromEntries(formData.entries()));
+    } catch {
+      // No request has started. Keep any warning about a previous attempt.
+      setBlankField(null);
+      setStatus('error');
+      setMessage('We could not read the form. This attempt was not sent. Your details are still here. ' +
+        (localAdvice || 'Please contact the clinic using the links below.'));
+      return;
+    }
 
     // Native required accepts whitespace, but the clinic endpoint trims both fields.
     for (const field of ['name', 'message']) {
@@ -105,7 +117,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       const response = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(Object.fromEntries(formData.entries()))
+        body
       });
 
       const data = await response.json().catch(() => null);
