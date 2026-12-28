@@ -23,6 +23,8 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
 
   // Correcting a local field does not resolve a previous delivery warning.
   const [checkEarlier, setCheckEarlier] = useState(false);
+  // Only lock an acknowledged form that still contains the previous enquiry.
+  const [retainedReceipt, setRetainedReceipt] = useState(false);
   const reminder = checkEarlier ? 'Please contact the clinic to check whether your earlier enquiry arrived before submitting again.' : '';
 
   useEffect(() => {
@@ -44,6 +46,10 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    if (retainedReceipt) {
+      event.preventDefault();
+      return;
+    }
     // Leave native POST in control unless we can both send and handle the receipt.
     if (typeof fetch !== 'function' || typeof FormData !== 'function' ||
         typeof FormData.prototype.entries !== 'function' || typeof FormData.prototype.get !== 'function' ||
@@ -116,6 +122,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
         } catch {
           edited = null;
         }
+        setRetainedReceipt(edited !== false);
         setCheckEarlier(false);
         setStatus('sent');
         if (edited === null) {
@@ -228,9 +235,9 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       <input name="pageUrl" type="hidden" value={pageUrl} readOnly />
       <input name="redirectSuccess" type="hidden" value="https://www.drjeremysun.com/enquiry-response/received" readOnly />
       <input name="redirectError" type="hidden" value="https://www.drjeremysun.com/enquiry-response/unconfirmed" readOnly />
-      <EnquiryBotCheck />
-      <button className="btn btn-primary" type="submit" disabled={status === 'sending'}>
-        {status === 'sending' ? 'Sending…' : 'Submit enquiry'}
+      {!retainedReceipt && <EnquiryBotCheck />}
+      <button className="btn btn-primary" type="submit" disabled={retainedReceipt || status === 'sending'}>
+        {retainedReceipt ? 'Enquiry received' : status === 'sending' ? 'Sending…' : 'Submit enquiry'}
       </button>
       <p id={statusId} role="status" aria-atomic="true" className={`form-status ${status}`}>{message}</p>
       <p className="form-note">

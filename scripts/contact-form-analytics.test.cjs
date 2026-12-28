@@ -60,7 +60,7 @@ test('analytics exception is contained', () => {
 });
 
 async function submit({ cleanupFailure, fetchResponse, editAfterReceipt, initialFields, slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
-  const states = [[], [], [], [], []];
+  const states = [[], [], [], [], [], []];
   const events = [];
   const requests = [];
   let resets = 0;
@@ -163,7 +163,10 @@ async function submit({ cleanupFailure, fetchResponse, editAfterReceipt, initial
     hook = 0;
     return component({}).props.children;
   }
-  function resubmit() { hook = 0; return component({}).props.onSubmit({ preventDefault() {}, currentTarget: form }); }
+  function resubmit(preventDefault = () => {}) {
+    hook = 0;
+    return component({}).props.onSubmit({ preventDefault, currentTarget: form });
+  }
   return { form, resubmit, rerender, focused, states, events, requests, resets, botResets, prevented, formProps: rendered.props };
 }
 
@@ -612,3 +615,42 @@ for (const cleanupFailure of ['read', 'reset']) {
     }
   });
 }
+
+test('a retained correction cannot be submitted as a second enquiry after acknowledgement', async () => {
+  for (const options of [
+    { pendingEdit: { email: 'corrected@invalid.test' } },
+    { pendingEdit: { message: 'Later correction' }, editAfterReceipt: 'phone' },
+    { cleanupFailure: 'read' }, { cleanupFailure: 'reset' }
+  ]) {
+    for (const accepted of [true, false]) {
+      const r = await submit({ ...options, accepted });
+      const view = r.rerender();
+      const button = view.find(node => node?.type === 'button').props;
+      assert.equal(button.disabled, true);
+      assert.equal(button.children, 'Enquiry received');
+      assert.equal(view.some(node => node?.type === 'mock-bot-check'), false);
+      assert.match(r.states[1].at(-1), /contact the clinic/i);
+      const receipt = r.states[1].at(-1);
+      let blocked = false;
+      await r.resubmit(() => { blocked = true; });
+      assert.equal(blocked, true);
+      assert.equal(r.requests.length, 1);
+      assert.equal(r.events.length, accepted ? 1 : 0);
+      assert.equal(r.states[1].at(-1), receipt);
+      assert.equal(r.form.fields.email, options.pendingEdit?.email ?? 'example@invalid.test');
+    }
+  }
+});
+
+test('ordinary clearance and an unsuccessful send both leave the next enquiry available', async () => {
+  for (const options of [{}, { networkError: true }]) {
+    const r = await submit(options);
+    const view = r.rerender();
+    assert.equal(view.find(node => node?.type === 'button').props.disabled, false);
+    assert.ok(view.some(node => node?.type === 'mock-bot-check'));
+    r.form.fields.message = 'A different enquiry';
+    await r.resubmit();
+    assert.equal(r.requests.length, 2);
+    assert.equal(JSON.parse(r.requests[1].options.body).message, 'A different enquiry');
+  }
+});
