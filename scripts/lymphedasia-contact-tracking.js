@@ -152,6 +152,12 @@
           show('A similar enquiry was submitted recently. This attempt was not sent. Your details are still here. Please contact the clinic to check whether the earlier enquiry arrived or to update your details.', 'error');
           return;
         }
+        if (reminder && !response.ok && response.status === 429 && errorOnly &&
+            result.error === 'Too many enquiries were submitted recently. Please wait 15 minutes or contact the clinic directly.') {
+          show('Too many recent enquiries. This attempt was not sent. Your details are still here. ' +
+            reminder + ' If you need to submit again, wait at least 15 minutes.', 'error');
+          return;
+        }
         var validation = [400, 403, 413, 422, 429].indexOf(response.status) !== -1;
         if (!response.ok && errorOnly && validation && result.error.trim() && 400 >= result.error.length) {
           show(result.error.trim() + ' Your details are still here. ' +
