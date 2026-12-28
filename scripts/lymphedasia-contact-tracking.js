@@ -165,10 +165,19 @@
         }
         reminder = '';
         sent = true;
-        if (hasPendingEdits()) {
+        // Local cleanup cannot undo the service's acknowledgement.
+        var edited;
+        try {
+          edited = hasPendingEdits();
+          if (!edited) form.reset();
+        } catch (_) {
+          edited = null;
+        }
+        if (edited === null) {
+          show('Your original enquiry was received. This is not an appointment confirmation. Please contact Astrid using the links below to make changes rather than sending the form again.', 'sent');
+        } else if (edited) {
           show('Your original enquiry was received. This is not an appointment confirmation. Changes you made while sending were not sent. Please contact Astrid using the links below to update your details.', 'sent');
         } else {
-          form.reset();
           show('Thank you. Your enquiry has been received. This is not an appointment confirmation. The clinic team will respond through the contact details provided.', 'sent');
         }
         if (result.accepted === true) track('generate_lead', 'lymphedasia_contact_form');

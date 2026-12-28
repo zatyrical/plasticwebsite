@@ -564,3 +564,23 @@ test('native fallback leaves the empty status alone', () => {
   assert.equal(s.status.writes.length, 0);
   assert.equal(s.handlers.submit, undefined);
 });
+
+for (const failure of ['read', 'reset']) {
+  test('a failed post-receipt ' + failure + ' keeps the receipt and button consistent', async () => {
+    for (const accepted of [true, false]) {
+      const s = setup({ ok: true, json: async () => {
+        if (failure === 'read') s.context.FormData = class { constructor() { throw new Error('Cannot reread form'); } };
+        else s.form.reset = () => { throw new Error('Cannot reset form'); };
+        return { ok: true, accepted };
+      } });
+      await s.submit();
+      await s.submit();
+      assert.equal(s.button.textContent, 'Enquiry received');
+      assert.match(s.status.textContent, /received.*not an appointment confirmation.*contact Astrid/i);
+      assert.equal(s.requests.length, 1);
+      assert.equal(s.events.length, accepted ? 1 : 0);
+      assert.equal(s.form.resets, 0);
+      assert.equal(s.form.botResets, 1);
+    }
+  });
+}
