@@ -465,7 +465,10 @@ export default function ProcedureArticlePage({ article }: Props) {
                   </>
                 ) : null}
                 {article.slug === 'tummy-tuck-singapore' && section.id === 'diastasis' ? (
-                  <p>For more on how abdominal muscle separation is assessed when a hernia may also be present, see the <a href="https://europeanherniasociety.eu/guidelines-for-management-of-rectus-diastasis/">European Hernia Society guideline on rectus diastasis</a>.</p>
+                  <>
+                    <p>Read Dr Sun’s explanation of <Link href="/tummy-tuck-design#abdominal-wall">abdominal wall repair for diastasis recti</Link>.</p>
+                    <p>For more on how abdominal muscle separation is assessed when a hernia may also be present, see the <a href="https://europeanherniasociety.eu/guidelines-for-management-of-rectus-diastasis/">European Hernia Society guideline on rectus diastasis</a>.</p>
+                  </>
                 ) : null}
                 {article.slug === 'tummy-tuck-singapore' && section.id === 'recovery' ? (
                   <>
@@ -486,7 +489,10 @@ export default function ProcedureArticlePage({ article }: Props) {
                   <p>If you wear contact lenses, ask your surgical team when you can wear them again. For general questions to discuss about aftercare, activity and follow-up, see the <a href="https://www.plasticsurgery.org/cosmetic-procedures/eyelid-surgery/recovery">ASPS eyelid surgery recovery resource</a>. This general information does not replace your surgical team&apos;s individual instructions.</p>
                 ) : null}
                 {article.slug === 'tummy-tuck-singapore' && section.id === 'scars-belly-button' ? (
-                  <p>If you have a C-section scar, ask how it might affect the position of the new scar. For general background, see <a href="https://www.mayoclinic.org/tests-procedures/tummy-tuck/about/pac-20384892">Mayo Clinic&apos;s tummy tuck guide on previous C-section scars</a>.</p>
+                  <>
+                    <p>If you have a C-section scar, ask how it might affect the position of the new scar. For general background, see <a href="https://www.mayoclinic.org/tests-procedures/tummy-tuck/about/pac-20384892">Mayo Clinic&apos;s tummy tuck guide on previous C-section scars</a>.</p>
+                    <p>Read Dr Sun’s <Link href="/tummy-tuck-design">10 aspects of a good tummy tuck</Link> for more on scar placement, belly button shape and how the waist blends into the hips.</p>
+                  </>
                 ) : null}
                 {article.slug === 'tummy-tuck-singapore' && section.id === 'risks' ? (
                   <p>Further patient information: <a href="https://www.saps.org.sg/tummy-tuck">Singapore Association of Plastic Surgeons: tummy tuck / abdominoplasty</a>, <a href="https://www.plasticsurgery.org/cosmetic-procedures/tummy-tuck/safety">ASPS tummy tuck risks and safety</a> and <a href="https://www.plasticsurgery.org/cosmetic-procedures/tummy-tuck/candidates">ASPS tummy tuck suitability</a>.</p>

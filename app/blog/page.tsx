@@ -3,6 +3,12 @@ import { procedureArticleList } from '../procedureArticles';
 
 const existingArticles = [
   {
+    title: '10 aspects of a good tummy tuck: the details that shape a natural contour',
+    href: '/tummy-tuck-design',
+    category: 'Tummy tuck planning',
+    description: 'Dr Jeremy Sun explains how he plans scar placement, waist shape, belly button contour and blood supply during abdominoplasty.'
+  },
+  {
     title: 'Thinking of Plastic Surgery in Korea? Read This Before You Book',
     href: '/plastic-surgery-overseas-safety-singapore',
     category: 'Overseas surgery planning',
@@ -110,7 +116,7 @@ const jsonLd = {
   name: 'Plastic Surgery Patient Education',
   description: metadata.description,
   inLanguage: 'en-SG',
-  dateModified: '2026-10-24',
+  dateModified: '2026-12-26',
   mainEntity: {
     '@type': 'ItemList',
     itemListElement: articles.map((article, index) => ({

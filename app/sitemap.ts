@@ -7,7 +7,8 @@ const baseUrl = 'https://www.drjeremysun.com';
 const updatedAt = '2026-10-03';
 const latestModifiedPaths = new Map([
   ['/plastic-surgery-overseas-safety-singapore', '2026-10-09'],
-  ['/blog', '2026-10-24'],
+  ['/blog', '2026-12-26'],
+  ['/tummy-tuck-design', '2026-12-26'],
   ['', '2026-10-12'],
   ['/aesthetic-surgery', '2026-10-13'],
   ['/reconstructive-surgery', '2026-10-13'],
@@ -77,6 +78,7 @@ const coreRoutes = [
   { path: '/media', priority: 0.73, changeFrequency: 'monthly' as const },
   { path: '/st-lukes-eldercare-symposium-lymphoedema-wound-care-2026', priority: 0.71, changeFrequency: 'monthly' as const },
   { path: '/publications', priority: 0.72, changeFrequency: 'monthly' as const },
+  { path: '/tummy-tuck-design', priority: 0.7, changeFrequency: 'monthly' as const },
   { path: '/blog', priority: 0.7, changeFrequency: 'weekly' as const },
   { path: '/llms.txt', priority: 0.4, changeFrequency: 'monthly' as const }
 ];
