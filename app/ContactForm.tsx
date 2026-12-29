@@ -164,20 +164,34 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       // A gateway failure may follow delivery. Don't pass through arbitrary retry advice.
       const detail = typeof data?.error === 'string' && Object.keys(data).length === 1
         ? data.error.trim() : '';
+      // These replies precede the limit check, so a previous wait may still apply.
+      const keepWait = (message: string, checkFirst = reminder) => {
+        if (!waitAdvice) return message;
+        const interval = 'If you still need to use the form, wait until 15 minutes have passed since the earlier wait notice.';
+        setWaitAdvice(checkFirst ? `${checkFirst} ${interval}` : interval);
+        return `${message} ${interval}`;
+      };
+      if (waitAdvice && detail === data?.error && ((response.status === 400 && (detail === 'Please provide a valid email address.' ||
+          detail === 'Please provide your name, email and enquiry message.')) ||
+        (response.status === 422 && detail === 'This message contains a promotional link that cannot be submitted. Please remove it or contact the clinic using the contact details below.'))) {
+        setMessage(keepWait(reminder ? `${detail} ${reminder}` : detail));
+        return;
+      }
       // Both exact service-unavailable replies occur before this attempt reaches the mail provider.
       if (response.status === 503 && detail === data?.error && (
         detail === 'The enquiry form is not configured yet. Please try again later.' ||
         detail === 'The security check is temporarily unavailable. Please contact the clinic directly.'
       )) {
-        setMessage('The enquiry form is unavailable. This attempt was not sent. Your details are still here. ' +
-          (reminder || 'Please contact the clinic using the links below.'));
+        setMessage(keepWait('The enquiry form is unavailable. This attempt was not sent. Your details are still here. ' +
+          (reminder || 'Please contact the clinic using the links below.')));
         return;
       }
       // The earlier attempt may still be pending. This one did not forward any corrections.
       if (response.status === 409 && detail === data?.error &&
           detail === 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.') {
         setCheckEarlier(true);
-        setMessage('A similar enquiry was submitted recently. This attempt was not sent. Your details are still here. Please contact the clinic to check whether the earlier enquiry arrived or to update your details.');
+        setMessage(keepWait('A similar enquiry was submitted recently. This attempt was not sent. Your details are still here. Please contact the clinic to check whether the earlier enquiry arrived or to update your details.',
+          'Please contact the clinic to check whether your earlier enquiry arrived before submitting again.'));
         return;
       }
       if (response.status === 429 && detail === data?.error &&

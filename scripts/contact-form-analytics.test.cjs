@@ -801,3 +801,49 @@ test('a retained receipt stays locked without indicating an ongoing send', async
     assert.equal(s.requests.length, 1);
   }
 });
+
+test('a correction rejected before the limit check does not cancel or restart an earlier wait', async () => {
+  for (const earlier of [false, true]) {
+    const corrections = [
+      [400, 'Please provide a valid email address.', /valid email/],
+      [422, 'This message contains a promotional link that cannot be submitted. Please remove it or contact the clinic using the contact details below.', /promotional link/],
+      [503, 'The enquiry form is not configured yet. Please try again later.', /form is unavailable/],
+      [409, 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.', /similar enquiry/],
+      [400, 'Please provide your name, email and enquiry message.', /provide your name/]
+    ];
+    const replies = [
+      [429, 'Too many enquiries were submitted recently. Please wait 15 minutes or contact the clinic directly.'],
+      ...corrections
+    ].map(([status, error]) => ({ ok: false, status, json: async () => ({ error }) }));
+    if (earlier) replies.unshift({ ok: false, status: 502, json: async () => ({}) });
+    replies.push({ ok: true, status: 200, json: async () => ({ ok: true, accepted: true }) });
+    const s = await submit({ fetchResponse: async () => replies.shift() });
+    const send = s.resubmit;
+    const read = () => s.states[1].at(-1);
+    const inputs = s.form.fields;
+    if (earlier) await send();
+    assert.match(read(), /15 minutes/);
+    let checkFirst = earlier;
+    for (const [status, , prompt] of corrections) {
+      inputs.phone = 'Corrected';
+      await send();
+      if (status === 409) checkFirst = true;
+      assert.match(read(), prompt);
+      assert.match(read(), /15 minutes have passed since the earlier wait notice/);
+      assert.doesNotMatch(read(), /last submission attempt/);
+      assert.equal(/earlier enquiry/.test(read()), checkFirst);
+      assert.equal(inputs.phone, 'Corrected');
+      assert.equal(s.events.length, 0);
+    }
+    inputs.message = ' ';
+    await send();
+    assert.match(read(), /Please enter.*15 minutes/);
+    assert.match(read(), /earlier enquiry/);
+    assert.equal(s.requests.length, corrections.length + (earlier ? 2 : 1));
+    inputs.message = 'Different enquiry';
+    await send();
+    assert.match(read(), /has been received/);
+    assert.doesNotMatch(read(), /15 minutes|earlier enquiry/);
+    assert.equal(s.events.length, 1);
+  }
+});
