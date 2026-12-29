@@ -276,6 +276,10 @@ export async function POST(request: NextRequest) {
     return formError('A matching enquiry was submitted recently. Please contact the clinic before sending it again.', 409);
   }
   if (abuse === 'limited') {
+    // Only the Dr Sun form has this receipt. Keep other sites' return paths intact.
+    if (isBrowserFormPost && redirectError === 'https://www.drjeremysun.com/enquiry-response/unconfirmed') {
+      return NextResponse.redirect('https://www.drjeremysun.com/enquiry-response/wait', { status: 303 });
+    }
     if (isBrowserFormPost && redirectError) return NextResponse.redirect(redirectError, { status: 303 });
     return jsonResponse(request, { error: 'Too many enquiries were submitted recently. Please wait 15 minutes or contact the clinic directly.' }, { status: 429, headers: { 'Retry-After': '900' } });
   }

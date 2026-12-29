@@ -327,6 +327,32 @@ test('concurrent duplicate enquiries are reserved before provider wait, includin
   assert.equal((await first).body.accepted, true);
 });
 
+test('a native wait on the Dr Sun form gives a fixed notice, separate from duplicates and uncertain delivery', async () => {
+  const api = handler({ fetch: async () => acceptedEmail() });
+  const form = {
+    ...valid,
+    redirectSuccess: 'https://www.drjeremysun.com/enquiry-response/received',
+    redirectError: 'https://www.drjeremysun.com/enquiry-response/unconfirmed'
+  };
+  for (let i = 0; i < 3; i++) {
+    const receipt = await api.post({ ...form, message: 'Question ' + i }, { native: true });
+    assert.equal(receipt.location, form.redirectSuccess);
+  }
+  const duplicate = await api.post({ ...form, message: 'Question 0' }, { native: true });
+  assert.equal(duplicate.location, form.redirectError);
+  const wait = await api.post(form, { native: true });
+  assert.equal(wait.status, 303);
+  assert.equal(wait.location, 'https://www.drjeremysun.com/enquiry-response/wait');
+  for (const redirectError of ['https://lymphedasia.com/contact/?form-error=1', 'https://lymphedasia.com/?form-error=1#enquiry']) {
+    const wp = await api.post({ ...form, redirectError }, { native: true, headers: { origin: 'https://lymphedasia.com' } });
+    assert.equal(wp.location, redirectError);
+  }
+  const enhanced = await api.post(form);
+  assert.equal(enhanced.status, 429);
+  assert.equal(enhanced.headers['Retry-After'], '900');
+  assert.equal(api.calls.length, 3);
+});
+
 test('email repetition limit returns 429 and expires after 15 minutes; other patients remain independent', async () => {
   let now = 1000;
   const api = handler({ now: () => now, fetch: async () => acceptedEmail() });
