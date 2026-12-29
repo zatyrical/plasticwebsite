@@ -135,7 +135,14 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
         let edited: boolean | null = null;
         try {
           edited = hasPendingEdits();
-          if (!edited) form.reset();
+          if (!edited) {
+            form.reset();
+            // A reset listener can cancel without throwing. Only reopen a cleared form.
+            const cleared = new FormData(form);
+            if (['name', 'email', 'phone', 'message'].some(field => cleared.get(field))) {
+              edited = null;
+            }
+          }
         } catch {
           edited = null;
         }

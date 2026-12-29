@@ -105,6 +105,8 @@ async function submit({ readFailure, cleanupFailure, fetchResponse, editAfterRec
     reset: () => {
       if (cleanupFailure === 'reset') throw new Error('Cannot reset form');
       resets++;
+      if (cleanupFailure === 'cancelled') return;
+      Object.assign(form.fields, { name: '', email: '', phone: '', message: '' });
     }
   };
   const missingGlobals = {};
@@ -650,13 +652,27 @@ test('a retained correction cannot be submitted as a second enquiry after acknow
   }
 });
 
+test('a cancelled reset leaves the received enquiry visible but cannot send it twice', async () => {
+  const r = await submit({ cleanupFailure: 'cancelled' });
+  assert.equal(r.resets, 1);
+  assert.equal(r.form.fields.message, 'Mock only');
+  let prevented = false;
+  await r.resubmit(() => { prevented = true; });
+  assert.equal(prevented, true);
+  assert.equal(r.requests.length, 1);
+  assert.equal(r.events.length, 1);
+  assert.equal(r.botResets, 1);
+  assert.equal(r.rerender().find(node => node?.type === 'button').props.disabled, true);
+  assert.match(r.states[1].at(-1), /received.*contact the clinic/i);
+});
+
 test('ordinary clearance and an unsuccessful send both leave the next enquiry available', async () => {
   for (const options of [{}, { networkError: true }]) {
     const r = await submit(options);
     const view = r.rerender();
     assert.equal(view.find(node => node?.type === 'button').props.disabled, false);
     assert.ok(view.some(node => node?.type === 'mock-bot-check'));
-    r.form.fields.message = 'A different enquiry';
+    Object.assign(r.form.fields, { name: 'Second', email: 'second@invalid.test', message: 'A different enquiry' });
     await r.resubmit();
     assert.equal(r.requests.length, 2);
     assert.equal(JSON.parse(r.requests[1].options.body).message, 'A different enquiry');
