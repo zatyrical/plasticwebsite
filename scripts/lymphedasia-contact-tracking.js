@@ -138,13 +138,26 @@
         var result = await response.json().catch(function () { return null; });
         // An error and an acknowledgement together cannot establish delivery either way.
         var errorOnly = result && typeof result.error === 'string' && Object.keys(result).length === 1;
+        // These replies precede the limit check, so a previous wait may still apply.
+        function keepWait(message) {
+          if (!previousWait) return message;
+          var interval = 'If you still need to use the form, wait until 15 minutes have passed since the earlier wait notice.';
+          waitAdvice = reminder ? reminder + ' ' + interval : interval;
+          return message + ' ' + interval;
+        }
+        if (previousWait && !response.ok && errorOnly && ((response.status === 400 && (result.error === 'Please provide a valid email address.' ||
+            result.error === 'Please provide your name, email and enquiry message.')) ||
+          (response.status === 422 && result.error === 'This message contains a promotional link that cannot be submitted. Please remove it or contact the clinic using the contact details below.'))) {
+          show(keepWait(result.error + ' Your details are still here.' + (reminder ? ' ' + reminder : '')), 'error');
+          return;
+        }
         // These exact service-unavailable replies occur before this attempt reaches the mail provider.
         if (!response.ok && response.status === 503 && errorOnly && (
           result.error === 'The enquiry form is not configured yet. Please try again later.' ||
           result.error === 'The security check is temporarily unavailable. Please contact the clinic directly.'
         )) {
-          show('The enquiry form is unavailable. This attempt was not sent. Your details are still here. ' +
-            (reminder || 'Please contact Astrid using the links below.'), 'error');
+          show(keepWait('The enquiry form is unavailable. This attempt was not sent. Your details are still here. ' +
+            (reminder || 'Please contact Astrid using the links below.')), 'error');
           return;
         }
         var verificationFailed = !response.ok && response.status === 503 && errorOnly &&
@@ -174,7 +187,7 @@
         if (!response.ok && response.status === 409 && errorOnly &&
             result.error === 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.') {
           reminder = checkEarlier;
-          show('A similar enquiry was submitted recently. This attempt was not sent. Your details are still here. Please contact the clinic to check whether the earlier enquiry arrived or to update your details.', 'error');
+          show(keepWait('A similar enquiry was submitted recently. This attempt was not sent. Your details are still here. Please contact the clinic to check whether the earlier enquiry arrived or to update your details.'), 'error');
           return;
         }
         if (!response.ok && response.status === 429 && errorOnly &&
