@@ -748,3 +748,37 @@ test('a local read failure explains that nothing was sent this time without eras
     }
   }
 });
+
+test('a failed check cannot replace an earlier wait notice with instructions to resubmit', async () => {
+  for (const earlier of [false, true]) {
+    const replies = [
+      [429, 'Too many enquiries were submitted recently. Please wait 15 minutes or contact the clinic directly.'],
+      [422, 'Please complete the security check before submitting your enquiry.'],
+      [422, 'The security check expired or was unsuccessful. Please complete a fresh check and submit again.'],
+      [503, 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.']
+    ].map(([status, error]) => ({ ok: false, status, json: async () => ({ error }) }));
+    if (earlier) replies.unshift({ ok: false, status: 502, json: async () => ({}) });
+    replies.push({ ok: true, status: 200, json: async () => ({ ok: true, accepted: true }) });
+    const s = await submit({ fetchResponse: async () => replies.shift() });
+    const send = s.resubmit;
+    const read = () => s.states[1].at(-1);
+    const inputs = s.form.fields;
+    const originalMessage = inputs.message;
+    if (earlier) await send();
+    assert.match(read(), /15 minutes/);
+    for (let i = 0; i < 3; i++) {
+      await send();
+      assert.match(read(), /security check/i);
+      assert.match(read(), /15 minutes/);
+      assert.doesNotMatch(read(), /last submission attempt|submit again|try a fresh check/i);
+      assert.equal(/earlier enquiry/.test(read()), earlier);
+      assert.equal(inputs.message, originalMessage);
+      assert.equal(s.events.length, 0);
+    }
+    assert.equal(s.requests.length, earlier ? 5 : 4);
+    await send();
+    assert.match(read(), /has been received/);
+    assert.doesNotMatch(read(), /15 minutes|earlier enquiry/);
+    assert.equal(s.events.length, 1);
+  }
+});

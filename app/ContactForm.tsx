@@ -194,6 +194,18 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
         (response.status === 502 && detail === 'We could not confirm that your enquiry was sent. Please contact the clinic before submitting again.') ||
         (response.status === 503 && detail === 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.');
       const notice = detail && detail.length <= 400 && (validationError || knownReceipt) ? detail : '';
+      // A failed check precedes the submission limit check. It cannot lift or restart a previous wait.
+      if (waitAdvice && detail === data?.error && (
+        (response.status === 422 && (detail === 'Please complete the security check before submitting your enquiry.' ||
+          detail === 'The security check expired or was unsuccessful. Please complete a fresh check and submit again.')) ||
+        (response.status === 503 && knownReceipt)
+      )) {
+        const advice = 'Wait until 15 minutes have passed since the earlier wait notice before completing a fresh security check. ' +
+          (reminder || 'You can also contact the clinic using the links below.');
+        setWaitAdvice(advice);
+        setMessage('The security check was not completed. This attempt was not sent. ' + advice);
+        return;
+      }
       // A failed check for this request says nothing about an earlier delivery.
       if (reminder && ((response.status === 503 && knownReceipt) ||
           (response.status === 422 && notice === 'The security check expired or was unsuccessful. Please complete a fresh check and submit again.'))) {
