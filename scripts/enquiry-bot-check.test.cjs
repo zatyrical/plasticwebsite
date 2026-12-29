@@ -140,6 +140,8 @@ test('a completed check distinguishes recovery from a submission, without carryi
     assert.match(s.status.textContent, /Security check complete.*blocked attempt was not sent/);
     assert.doesNotMatch(s.status.textContent, /send again|retry|received/i);
     assert.deepEqual(s.submit(), { blocked: false, stopped: false });
+    // While the form awaits a receipt, the old attempt no longer describes this submission.
+    assert.equal(s.status.textContent, 'Security check complete.');
     s.formListeners['enquiry-bot-reset'].fn();
     s.complete();
     assert.equal(s.status.textContent, 'Security check complete.');

@@ -71,8 +71,12 @@
         showIncomplete('The security check is taking longer than usual. You can wait or contact the clinic using the links below.', true);
       };
       record.submit = function (event) {
-        blockedAttempt = false;
-        if (record.id !== undefined && window.turnstile && window.turnstile.getResponse(record.id)) return;
+        if (record.id !== undefined && window.turnstile && window.turnstile.getResponse(record.id)) {
+          // A new explicit attempt supersedes the blocked notice, not the form's delivery status.
+          if (blockedAttempt) show('Security check complete.');
+          blockedAttempt = false;
+          return;
+        }
         event.preventDefault();
         event.stopImmediatePropagation();
         blockedAttempt = true;
