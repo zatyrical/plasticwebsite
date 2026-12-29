@@ -119,6 +119,7 @@
         }
         show(notice, 'error');
       }
+      var previousWait = waitAdvice;
       waitAdvice = '';
       sending = true;
       button.disabled = true;
@@ -148,6 +149,16 @@
         }
         var verificationFailed = !response.ok && response.status === 503 && errorOnly &&
           result.error === 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.';
+        // A failed check precedes the submission limit check. It cannot lift or restart a previous wait.
+        if (previousWait && (verificationFailed || (!response.ok && errorOnly && response.status === 422 && (
+          result.error === 'Please complete the security check before submitting your enquiry.' ||
+          result.error === 'The security check expired or was unsuccessful. Please complete a fresh check and submit again.'
+        )))) {
+          waitAdvice = 'Wait until 15 minutes have passed since the earlier wait notice before completing a fresh security check. ' +
+            (reminder || 'You can also contact Astrid using the links below.');
+          show('The security check was not completed. This attempt was not sent. ' + waitAdvice, 'error');
+          return;
+        }
         // A failed check for this request says nothing about an earlier delivery.
         if (reminder && (verificationFailed || (!response.ok && errorOnly && response.status === 422 &&
             result.error.trim() === 'The security check expired or was unsuccessful. Please complete a fresh check and submit again.'))) {
