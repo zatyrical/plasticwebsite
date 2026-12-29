@@ -281,7 +281,11 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       <input name="redirectSuccess" type="hidden" value="https://www.drjeremysun.com/enquiry-response/received" readOnly />
       <input name="redirectError" type="hidden" value="https://www.drjeremysun.com/enquiry-response/unconfirmed" readOnly />
       {!retainedReceipt && <EnquiryBotCheck />}
-      <button className="btn btn-primary" type="submit" disabled={retainedReceipt || status === 'sending'}>
+      <button
+        className="btn btn-primary" type="submit"
+        disabled={retainedReceipt || status === 'sending'}
+        aria-busy={status === 'sending' || undefined}
+      >
         {retainedReceipt ? 'Enquiry received' : status === 'sending' ? 'Sending…' : 'Submit enquiry'}
       </button>
       <p id={statusId} role="status" aria-atomic="true" className={`form-status ${status}`}>{message}</p>

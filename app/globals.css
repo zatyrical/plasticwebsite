@@ -786,6 +786,8 @@
 /* Keep enquiry controls readable and the status region available before updates. */
 .contact-form input,.contact-form select,.contact-form textarea{font-size:16px}
 .form-status:empty{margin:0;padding:0}
+/* A disabled receipt prevents a duplicate send; it is no longer waiting. */
+.contact-form .btn:disabled:not([aria-busy="true"]){cursor:default}
 
 /* Patient reading layout: keep long prose comfortable without narrowing diagrams. */
 .article-content .article-reading-section > p,

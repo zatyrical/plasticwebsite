@@ -147,6 +147,7 @@ async function submit({ readFailure, cleanupFailure, fetchResponse, editAfterRec
   }
   let prevented = false;
   const pending = rendered.props.onSubmit({ preventDefault: () => { prevented = true; }, currentTarget: form });
+  const sendingButton = rerender().find(node => node?.type === 'button').props;
   if (pendingEdit) Object.assign(form.fields, pendingEdit);
   await pending;
   if (editAfterReceipt) {
@@ -170,7 +171,7 @@ async function submit({ readFailure, cleanupFailure, fetchResponse, editAfterRec
     hook = 0;
     return component({}).props.onSubmit({ preventDefault, currentTarget: form });
   }
-  return { form, resubmit, rerender, focused, states, events, requests, resets, botResets, prevented, formProps: rendered.props };
+  return { form, resubmit, rerender, sendingButton, focused, states, events, requests, resets, botResets, prevented, formProps: rendered.props };
 }
 
 for (const [field, value] of [['name', '   '], ['message', '\n \t\n']]) {
@@ -780,5 +781,23 @@ test('a failed check cannot replace an earlier wait notice with instructions to 
     assert.match(read(), /has been received/);
     assert.doesNotMatch(read(), /15 minutes|earlier enquiry/);
     assert.equal(s.events.length, 1);
+  }
+});
+
+test('a retained receipt stays locked without indicating an ongoing send', async () => {
+  for (const options of [
+    { pendingEdit: { message: 'Changed' } },
+    { pendingEdit: { phone: 'Updated' }, editAfterReceipt: 'name' },
+    { cleanupFailure: 'cancelled' },
+    {},
+    { networkError: true },
+  ]) {
+    const s = await submit(options);
+    assert.equal(s.sendingButton.disabled, true);
+    assert.equal(s.sendingButton['aria-busy'], true);
+    const settled = s.rerender().find(node => node?.type === 'button').props;
+    assert.notEqual(settled['aria-busy'], true);
+    assert.equal(settled.disabled, Boolean(options.pendingEdit || options.cleanupFailure));
+    assert.equal(s.requests.length, 1);
   }
 });
