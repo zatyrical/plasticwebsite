@@ -306,3 +306,28 @@ for (const attempted of [false, true]) {
     assert.deepEqual(s.calls, ['render']);
   });
 }
+
+test('clinic help stays available from script load until the check completes, including after reset', async () => {
+  for (const delayed of [false, true]) {
+    const s = setup({ available: !delayed });
+    if (delayed) {
+      s.waitForScript();
+      assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+      s.finishLoading();
+    }
+    await flush();
+    assert.deepEqual(s.calls, ['render']);
+    assert.match(s.status.textContent, /complete the security check.*contact the clinic/i);
+    assert.equal(s.status.textContent.includes('not sent'), delayed);
+    s.complete();
+    assert.doesNotMatch(s.status.textContent, /contact the clinic/);
+    assert.deepEqual(s.submit(), { blocked: false, stopped: false });
+    s.formListeners['enquiry-bot-reset'].fn();
+    assert.match(s.status.textContent, /fresh security check.*contact the clinic/);
+    s.expire();
+    assert.match(s.status.textContent, /expired.*contact the clinic/);
+    assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+    assert.match(s.status.textContent, /not sent.*contact the clinic/);
+    assert.deepEqual(s.calls, ['render', 'reset']);
+  }
+});

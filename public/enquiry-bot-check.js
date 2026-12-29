@@ -52,6 +52,9 @@
       var record = { form: form, id: undefined };
       var unavailableNotice = '';
       var blockedAttempt = false;
+      // Loading the script does not mean the visitor can see or complete the check yet.
+      var clinicHelp = ' If it does not load, contact the clinic using the links below.';
+      var pendingCheck = 'Please complete the security check before submitting.' + clinicHelp;
       var loadError = 'The security check could not load. Please contact the clinic using the links below.';
       function show(text, notice) {
         // A late callback from a removed widget must not overwrite a remounted form's notice.
@@ -77,12 +80,12 @@
           showIncomplete(unavailableNotice, true);
           return;
         }
-        showIncomplete('Please complete the security check before submitting. If it does not load, contact the clinic using the links below.');
+        showIncomplete(pendingCheck);
       };
       record.reset = function () {
         blockedAttempt = false;
         if (record.id !== undefined && window.turnstile) {
-          show('Please complete a fresh security check before another submission.');
+          show('Please complete a fresh security check before another submission.' + clinicHelp);
           window.turnstile.reset(record.id);
         }
       };
@@ -92,7 +95,7 @@
       if (slowDownload) record.showDelay();
       load().then(function (turnstile) {
         if (records.get(node) !== record) return;
-        showIncomplete('Please complete the security check before submitting.');
+        showIncomplete(pendingCheck);
         record.id = turnstile.render(widget, {
           sitekey: node.dataset.sitekey,
           action: 'clinic_enquiry',
@@ -103,7 +106,7 @@
               ? 'Security check complete. The blocked attempt was not sent.'
               : 'Security check complete.');
           },
-          'expired-callback': function () { showIncomplete('The security check expired. Please complete a fresh check.'); },
+          'expired-callback': function () { showIncomplete('The security check expired. Please complete a fresh check.' + clinicHelp); },
           'timeout-callback': function () {
             showIncomplete('The security check timed out. Please complete a fresh check or contact the clinic using the links below.', true);
           },
