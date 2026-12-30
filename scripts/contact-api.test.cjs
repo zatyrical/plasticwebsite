@@ -546,3 +546,33 @@ test('native Dr Sun form distinguishes correctable contact details from uncertai
   }
   assert.equal(api.calls.length, 0);
 });
+
+test('unconfigured native Dr Sun enquiries distinguish an unsent attempt from uncertain delivery', async () => {
+  const redirectError = 'https://www.drjeremysun.com/enquiry-response/unconfirmed';
+  const redirect = 'https://www.drjeremysun.com/enquiry-response/unavailable';
+  const failure = 'The enquiry form is not configured yet. Please try again later.';
+  for (const env of [{ RESEND_API_KEY: 'mock-only' }, { CONTACT_TO_EMAIL: 'clinic@invalid.test' }, {}]) {
+    const api = handler({ env, fetch: async () => { throw Error('must not call'); } });
+    for (const format of [{ native: true }, { multipart: true }]) {
+      const response = await api.post({ ...valid, redirectError }, format);
+      assert.equal(response.status, 303);
+      assert.equal(response.location, redirect);
+      for (const wpReturn of ['https://lymphedasia.com/contact/?form-error=1', 'https://lymphedasia.com/?form-error=1#enquiry']) {
+        const wp = await api.post({ ...valid, redirectError: wpReturn }, { ...format, headers: { origin: 'https://lymphedasia.com' } });
+        assert.equal(wp.status, 303);
+        assert.equal(wp.location, wpReturn);
+      }
+    }
+    const json = await api.post({ ...valid, redirectError });
+    assert.equal(json.status, 503);
+    assert.equal(json.body.error, failure);
+    assert.equal(json.body.accepted, undefined);
+    assert.equal(api.calls.length, 0);
+    assert.equal(api.logs.length, 0);
+  }
+  const uncertain = handler({ fetch: async () => { throw Error('mock provider timeout'); } });
+  const result = await uncertain.post({ ...valid, redirectError }, { native: true });
+  assert.equal(result.status, 303);
+  assert.equal(result.location, redirectError);
+  assert.equal(uncertain.calls.length, 1);
+});

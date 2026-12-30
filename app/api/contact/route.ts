@@ -240,6 +240,10 @@ export async function POST(request: NextRequest) {
   const fromEmail = process.env.CONTACT_FROM_EMAIL || 'Dr Jeremy Sun Website <onboarding@resend.dev>';
 
   if (!apiKey || !toEmails.length) {
+    // This attempt stopped before verification or delivery. Keep other sites' return paths.
+    if (isBrowserFormPost && redirectError === 'https://www.drjeremysun.com/enquiry-response/unconfirmed') {
+      return NextResponse.redirect('https://www.drjeremysun.com/enquiry-response/unavailable', { status: 303 });
+    }
     return formError('The enquiry form is not configured yet. Please try again later.', 503);
   }
 
