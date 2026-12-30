@@ -143,9 +143,9 @@ export default function BreastImplantIllnessPage() {
                   <li><a href="#symptoms">Reported symptoms</a></li>
                   <li><a href="#fda">What regulators say</a></li>
                   <li><a href="#evidence">What studies show</a></li>
-                  <li><a href="#explantation">Does explantation help?</a></li>
+                  <li><a href="#explantation">Does removing implants help?</a></li>
                   <li><a href="#before-augmentation">Before augmentation</a></li>
-                  <li><a href="#when-to-seek-help">When to seek review</a></li>
+                  <li><a href="#when-to-seek-help">Medical review and urgent help</a></li>
                   <li><a href="#faq">FAQs</a></li>
                 </ul>
               </nav>
@@ -231,9 +231,9 @@ export default function BreastImplantIllnessPage() {
             </section>
 
             <section id="when-to-seek-help">
-              <h2>When should someone seek medical review?</h2>
+              <h2>When to seek medical review or urgent help</h2>
               <p>Patients with systemic symptoms should consider review by a medical practitioner to exclude common and treatable causes. Patients with breast implant-specific concerns should seek assessment if they notice breast pain, distortion, increasing firmness, swelling, a new lump, skin changes, suspected rupture, infection symptoms, or a major change in breast shape.</p>
-              <p>Urgent review is needed for rapidly increasing swelling, fever, spreading redness, shortness of breath, chest pain, fainting or sudden deterioration.</p>
+              <p>In Singapore, call 995 immediately if you develop shortness of breath, chest pain or fainting. These symptoms are not typical of breast implant illness and may signal serious conditions such as a heart attack or pulmonary embolism (a blood clot in the lung). Do not assume they are related to your implants. Seek urgent medical review for rapidly increasing swelling, fever, spreading redness or sudden deterioration.</p>
               <p>Singapore patient information: <a href="https://www.hsa.gov.sg/announcements/risk-of-breast-implant-associated-anaplastic-large-cell-lymphoma--bia-alcl-/" target="_blank" rel="noreferrer">Health Sciences Authority guidance on breast implant-associated anaplastic large cell lymphoma</a>.</p>
             </section>
 
