@@ -46,6 +46,12 @@
     }
     // Correcting a local field does not resolve a previous delivery warning.
     var reminder = '';
+    // A native error return can follow either a rejected form or an uncertain delivery.
+    // The URL alone does not prove that this visitor submitted anything.
+    if (window.location.pathname === '/contact/' && window.location.search === '?form-error=1') {
+      reminder = 'If you returned here after submitting the form and saw no confirmation, please contact the clinic before sending again.';
+      show(reminder, 'error');
+    }
     var checkEarlier = 'Please contact the clinic to check whether your earlier enquiry arrived before submitting again.';
     // A local correction doesn't start a new waiting period or clear the last 429.
     var waitAdvice = '';

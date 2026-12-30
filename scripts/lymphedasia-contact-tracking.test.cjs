@@ -751,3 +751,37 @@ test('a correction rejected before the limit check does not cancel or restart an
     assert.equal(s.events.length, 1);
   }
 });
+
+test('native contact return is conditional, survives local corrections and never replays a request', async () => {
+  const location = new URL('https://lymphedasia.com/contact/?form-error=1');
+  const s = setup({ ok: true, json: async () => ({ ok: true, accepted: true }) },
+    { window: { location }, payload: { message: '  ' } });
+  const advice = s.status.textContent;
+  assert.match(advice, /^If .*no confirmation.*contact the clinic before sending again/i);
+  assert.doesNotMatch(advice, /received|not sent|still here|form-error/);
+  assert.equal(s.status.hidden, false);
+  assert.equal(s.status.style.position, '');
+  await s.submit();
+  assert.ok(s.status.textContent.includes(advice));
+  s.payload.message = 'Updated question';
+  const field = s.form.querySelector('[name="message"]');
+  field.value = s.payload.message;
+  s.handlers.input({ target: field });
+  assert.equal(s.status.textContent, advice);
+  assert.equal(s.requests.length, 0);
+  assert.equal(s.events.length, 0);
+  await s.submit();
+  assert.equal(s.requests.length, 1);
+  assert.equal(s.events.length, 1);
+  assert.equal(s.events[0][2].page_location, 'https://lymphedasia.com/contact/');
+  assert.doesNotMatch(s.status.textContent, /before sending again/);
+});
+
+test('ordinary visits and unrelated return flags do not infer earlier contact', () => {
+  for (const path of ['/contact/', '/contact/?form-error=0', '/contact/?other=form-error=1', '/?form-error=1#enquiry']) {
+    const s = setup(null, { window: { location: new URL(path, 'https://lymphedasia.com') } });
+    assert.equal(s.status.textContent, '');
+    assert.equal(s.events.length, 0);
+    assert.equal(s.requests.length, 0);
+  }
+});
