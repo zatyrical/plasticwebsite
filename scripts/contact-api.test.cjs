@@ -526,3 +526,23 @@ test('native Dr Sun security check failures distinguish an unsent attempt from u
     assert.equal(uncertain.calls.length, 2);
   }
 });
+
+test('native Dr Sun form distinguishes correctable contact details from uncertain delivery', async () => {
+  const api = handler();
+  const redirectError = 'https://www.drjeremysun.com/enquiry-response/unconfirmed';
+  const wpReturn = 'https://lymphedasia.com/enquiry-response/unconfirmed/';
+  for (const fields of [{ name: '   ' }, { message: ' \r\n ' }, { email: 'name@clinic' }]) {
+    const payload = { ...valid, ...fields, redirectError };
+    for (const format of [{ native: true }, { multipart: true }]) {
+      const response = await api.post(payload, format);
+      assert.equal(response.status, 303);
+      assert.equal(response.location, 'https://www.drjeremysun.com/enquiry-response/details');
+      const wp = await api.post({ ...payload, redirectError: wpReturn }, { ...format, headers: { origin: 'https://lymphedasia.com' } });
+      assert.equal(wp.location, wpReturn);
+    }
+    const json = await api.post(payload);
+    assert.equal(json.status, 400);
+    assert.equal(json.body.error, fields.email ? 'Please provide a valid email address.' : 'Please provide your name, email and enquiry message.');
+  }
+  assert.equal(api.calls.length, 0);
+});

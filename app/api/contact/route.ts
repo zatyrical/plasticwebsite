@@ -212,12 +212,20 @@ export async function POST(request: NextRequest) {
     return jsonResponse(request, { error: messageText }, { status });
   }
 
+  function detailsError(messageText: string) {
+    // Required text can contain only spaces in a native POST. No delivery was attempted.
+    if (isBrowserFormPost && redirectError === 'https://www.drjeremysun.com/enquiry-response/unconfirmed') {
+      return NextResponse.redirect('https://www.drjeremysun.com/enquiry-response/details', { status: 303 });
+    }
+    return formError(messageText, 400);
+  }
+
   if (!name || !email || !message) {
-    return formError('Please provide your name, email and enquiry message.', 400);
+    return detailsError('Please provide your name, email and enquiry message.');
   }
 
   if (!EMAIL_REGEX.test(email)) {
-    return formError('Please provide a valid email address.', 400);
+    return detailsError('Please provide a valid email address.');
   }
 
   if (hasPromotionalLink(message)) {
