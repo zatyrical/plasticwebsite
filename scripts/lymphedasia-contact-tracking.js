@@ -151,10 +151,13 @@
           waitAdvice = reminder ? reminder + ' ' + interval : interval;
           return message + ' ' + interval;
         }
-        if (previousWait && !response.ok && errorOnly && ((response.status === 400 && (result.error === 'Please provide a valid email address.' ||
+        if (!response.ok && errorOnly && (
+          (response.status === 403 && result.error === 'Please submit your enquiry from the clinic website.') ||
+          ((response.status === 400 || response.status === 413) && result.error === 'Invalid enquiry format or size.') ||
+          (response.status === 400 && (result.error === 'Please provide a valid email address.' ||
             result.error === 'Please provide your name, email and enquiry message.')) ||
           (response.status === 422 && result.error === 'This message contains a promotional link that cannot be submitted. Please remove it or contact the clinic using the contact details below.'))) {
-          show(keepWait(result.error + ' Your details are still here.' + (reminder ? ' ' + reminder : '')), 'error');
+          show(keepWait(result.error + ' Your details are still here.' + (reminder ? ' ' + reminder : ' You can also contact Astrid using the links below.')), 'error');
           return;
         }
         // These exact service-unavailable replies occur before this attempt reaches the mail provider.
@@ -169,10 +172,11 @@
         var verificationFailed = !response.ok && response.status === 503 && errorOnly &&
           result.error === 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.';
         // A failed check precedes the submission limit check. It cannot lift or restart a previous wait.
-        if (previousWait && (verificationFailed || (!response.ok && errorOnly && response.status === 422 && (
+        var checkRequired = !response.ok && errorOnly && response.status === 422 && (
           result.error === 'Please complete the security check before submitting your enquiry.' ||
           result.error === 'The security check expired or was unsuccessful. Please complete a fresh check and submit again.'
-        )))) {
+        );
+        if (previousWait && (verificationFailed || checkRequired)) {
           waitAdvice = 'Wait until 15 minutes have passed since the earlier wait notice before completing a fresh security check. ' +
             (reminder || 'You can also contact Astrid using the links below.');
           show('The security check was not completed. This attempt was not sent. ' + waitAdvice, 'error');
@@ -180,7 +184,7 @@
         }
         // A failed check for this request says nothing about an earlier delivery.
         if (reminder && (verificationFailed || (!response.ok && errorOnly && response.status === 422 &&
-            result.error.trim() === 'The security check expired or was unsuccessful. Please complete a fresh check and submit again.'))) {
+            result.error === 'The security check expired or was unsuccessful. Please complete a fresh check and submit again.'))) {
           show('This attempt was not sent because the security check could not be completed. ' + reminder, 'error');
           return;
         }
@@ -205,10 +209,12 @@
               reminder + ' If you need to submit again, wait at least 15 minutes.', 'error');
             return;
           }
+          show(result.error + ' Your details are still here. You can also contact Astrid using the links below.', 'error');
+          return;
         }
-        var validation = [400, 403, 413, 422, 429].indexOf(response.status) !== -1;
-        if (!response.ok && errorOnly && validation && result.error.trim() && 400 >= result.error.length) {
-          show(result.error.trim() + ' Your details are still here. ' +
+        // Unknown replies must not suggest a retry or claim delivery.
+        if (checkRequired) {
+          show(result.error + ' Your details are still here. ' +
             (reminder || 'You can also contact Astrid using the links below.'), 'error');
           return;
         }
