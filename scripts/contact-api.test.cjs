@@ -493,3 +493,36 @@ test('Siteverify deadline abort stops before provider and never retries', async 
   assert.deepEqual(api.deadlines, [8000]);
   assert.equal(api.calls.length, 1);
 });
+
+test('native Dr Sun security check failures distinguish an unsent attempt from uncertain delivery', async () => {
+  const redirectError = 'https://www.drjeremysun.com/enquiry-response/unconfirmed';
+  for (const format of [{ native: true }, { multipart: true }]) {
+    for (const [payload, env, expectedChecks] of [
+      [valid, botEnv, 0],
+      [challenged, { ...botEnv, TURNSTILE_SECRET_KEY: '' }, 0],
+      [challenged, { ...botEnv, CONTACT_BOT_CHECK: 'typo' }, 0],
+      [challenged, botEnv, 1]
+    ]) {
+      const api = handler({ env, fetch: async () => Response.json({ success: false }) });
+      const response = await api.post({ ...payload, redirectError }, format);
+      assert.equal(response.status, 303);
+      assert.equal(response.location, 'https://www.drjeremysun.com/enquiry-response/check');
+      assert.equal(api.calls.length, expectedChecks);
+      for (const [url] of api.calls) assert.match(url, /siteverify$/);
+    }
+    const unavailable = handler({ env: botEnv, fetch: async () => { throw Error('mock timeout'); } });
+    const failed = await unavailable.post({ ...challenged, redirectError }, format);
+    assert.equal(failed.location, 'https://www.drjeremysun.com/enquiry-response/check');
+    assert.equal(unavailable.calls.length, 1);
+    assert.match(unavailable.calls[0][0], /siteverify$/);
+
+    const uncertain = handler({ env: botEnv, fetch: async url =>
+      url.endsWith('siteverify') ? Response.json(passed) : new Response(null, { status: 204 }) });
+    const pending = await uncertain.post({ ...challenged, redirectError }, format);
+    assert.equal(pending.location, redirectError);
+    assert.equal(uncertain.calls.length, 2);
+    const wp = 'https://lymphedasia.com/contact/?form-error=1';
+    assert.equal((await uncertain.post({ ...valid, redirectError: wp }, format)).location, wp);
+    assert.equal(uncertain.calls.length, 2);
+  }
+});
