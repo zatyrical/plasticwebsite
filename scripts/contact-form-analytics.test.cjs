@@ -199,7 +199,13 @@ function visibleText(node) {
 
 test('operational receipt routes are static, noindex, and have no lead emitter', async () => {
   const receipt = receiptModule();
-  assert.equal(receipt.metadata.robots.index, false);
+  const info = await receipt.generateMetadata({ params: Promise.resolve({ status: 'received' }) });
+  const uncertain = await receipt.generateMetadata({ params: Promise.resolve({ status: 'unconfirmed' }) });
+  assert.equal(info.robots.index, false);
+  assert.equal(uncertain.robots.index, false);
+  assert.equal(info.title, 'Enquiry receipt information');
+  assert.equal(uncertain.title, 'Enquiry delivery unconfirmed');
+  await assert.rejects(receipt.generateMetadata({ params: Promise.resolve({ status: 'unknown' }) }), /mock 404/);
   assert.equal(receipt.dynamicParams, false);
   assert.deepEqual(JSON.parse(JSON.stringify(receipt.generateStaticParams())), [{ status: 'received' }, { status: 'unconfirmed' }]);
   const text = visibleText(await receipt.default({ params: Promise.resolve({ status: 'received' }) }));
@@ -213,6 +219,8 @@ test('unconfirmed receipt cautions before resubmission; unknown route cannot cla
   const receipt = receiptModule();
   const text = visibleText(await receipt.default({ params: Promise.resolve({ status: 'unconfirmed' }) }));
   assert.match(text, /contact the clinic before submitting again/);
+  assert.match(text, /check whether your enquiry arrived/);
+  assert.match(text, /If you (?:sent|submitted) the same message again.*clinic.*correct contact details/);
   assert.doesNotMatch(text, /accepted by the enquiry service|Thank you for your enquiry/);
   await assert.rejects(receipt.default({ params: Promise.resolve({ status: 'unknown' }) }), /mock 404/);
 });
