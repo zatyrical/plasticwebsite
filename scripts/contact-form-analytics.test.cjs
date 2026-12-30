@@ -199,7 +199,13 @@ function visibleText(node) {
 
 test('operational receipt routes are static, noindex, and have no lead emitter', async () => {
   const receipt = receiptModule();
-  assert.equal(receipt.metadata.robots.index, false);
+  const info = await receipt.generateMetadata({ params: Promise.resolve({ status: 'received' }) });
+  const uncertain = await receipt.generateMetadata({ params: Promise.resolve({ status: 'unconfirmed' }) });
+  assert.equal(info.robots.index, false);
+  assert.equal(uncertain.robots.index, false);
+  assert.equal(info.title, 'Enquiry receipt information');
+  assert.equal(uncertain.title, 'Enquiry delivery unconfirmed');
+  await assert.rejects(receipt.generateMetadata({ params: Promise.resolve({ status: 'unknown' }) }), /mock 404/);
   assert.equal(receipt.dynamicParams, false);
   assert.deepEqual(JSON.parse(JSON.stringify(receipt.generateStaticParams())), [{ status: 'received' }, { status: 'unconfirmed' }]);
   const text = visibleText(await receipt.default({ params: Promise.resolve({ status: 'received' }) }));

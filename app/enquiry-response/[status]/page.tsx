@@ -2,11 +2,22 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-export const metadata: Metadata = {
-  title: 'Enquiry response',
-  description: 'Information after submitting a non-urgent website enquiry.',
-  robots: { index: false, follow: true }
-};
+type ReceiptProps = { params: Promise<{ status: string }> };
+
+async function receiptStatus(params: ReceiptProps['params']) {
+  const { status } = await params;
+  if (status !== 'received' && status !== 'unconfirmed') notFound();
+  return status;
+}
+
+export async function generateMetadata({ params }: ReceiptProps): Promise<Metadata> {
+  const status = await receiptStatus(params);
+  return {
+    title: status === 'received' ? 'Enquiry receipt information' : 'Enquiry delivery unconfirmed',
+    description: 'Information after submitting a non-urgent website enquiry.',
+    robots: { index: false, follow: true }
+  };
+}
 
 export const dynamicParams = false;
 
@@ -14,10 +25,8 @@ export function generateStaticParams() {
   return [{ status: 'received' }, { status: 'unconfirmed' }];
 }
 
-export default async function EnquiryResponsePage({ params }: { params: Promise<{ status: string }> }) {
-  const { status } = await params;
-  if (status !== 'received' && status !== 'unconfirmed') notFound();
-  const received = status === 'received';
+export default async function EnquiryResponsePage({ params }: ReceiptProps) {
+  const received = (await receiptStatus(params)) === 'received';
 
   return (
     <main className="article-page">
