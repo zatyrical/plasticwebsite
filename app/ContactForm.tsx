@@ -1,6 +1,6 @@
 'use client';
 
-import { ChangeEvent, FormEvent, useEffect, useId, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { trackAcceptedEnquiry } from './contactAnalytics';
 import EnquiryBotCheck from './EnquiryBotCheck';
 
@@ -16,6 +16,8 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
   const messageId = useId();
   const messageHintId = `${messageId}-hint`;
   const statusId = `${messageId}-status`;
+  // Retain the active attempt across renders, even before the button is disabled.
+  const sendingRef = useRef(false);
   const [status, setStatus] = useState<Status>('idle');
   const [message, setMessage] = useState('');
   const [pageUrl, setPageUrl] = useState('');
@@ -50,7 +52,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    if (retainedReceipt) {
+    if (sendingRef.current || retainedReceipt) {
       event.preventDefault();
       return;
     }
@@ -87,6 +89,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       }
     }
 
+    sendingRef.current = true;
     setBlankField(null);
     setWaitAdvice('');
     setStatus('sending');
@@ -243,9 +246,13 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       setStatus('error');
       setMessage(uncertainReceipt(unconfirmed));
     } finally {
-      window.clearTimeout(waitNotice);
-      // Siteverify tokens are single use, including when email delivery fails.
-      form.dispatchEvent(new Event('enquiry-bot-reset'));
+      try {
+        window.clearTimeout(waitNotice);
+        // Siteverify tokens are single use, including when email delivery fails.
+        form.dispatchEvent(new Event('enquiry-bot-reset'));
+      } finally {
+        sendingRef.current = false;
+      }
     }
   }
 

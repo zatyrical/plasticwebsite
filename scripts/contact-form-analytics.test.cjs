@@ -59,7 +59,7 @@ test('analytics exception is contained', () => {
   assert.doesNotThrow(() => tracker({ location, gtag: () => { throw new Error('mock analytics unavailable'); } })(true, { accepted: true }));
 });
 
-async function submit({ readFailure, cleanupFailure, fetchResponse, editAfterReceipt, initialFields, slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
+async function submit({ overlappingSubmit, readFailure, cleanupFailure, fetchResponse, editAfterReceipt, initialFields, slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
   const states = [[], [], [], [], [], [], []];
   const events = [];
   const requests = [];
@@ -81,7 +81,9 @@ async function submit({ readFailure, cleanupFailure, fetchResponse, editAfterRec
     location, gtag: (...args) => { if (analyticsThrows) throw new Error('mock analytics unavailable'); events.push(args); } };
   const analytics = loadModule('app/contactAnalytics.ts', { window: browser });
   const effects = [];
+  const inFlightRef = { current: false };
   const fakeReact = {
+    useRef: () => inFlightRef,
     useEffect: (effect) => effects.push(effect),
     useId: () => 'enquiry-message-test',
     useState: (initial) => { const index = hook++; return [states[index].at(-1) ?? initial, (value) => states[index].push(value)]; }
@@ -149,7 +151,18 @@ async function submit({ readFailure, cleanupFailure, fetchResponse, editAfterRec
   const pending = rendered.props.onSubmit({ preventDefault: () => { prevented = true; }, currentTarget: form });
   const sendingButton = rerender().find(node => node?.type === 'button').props;
   if (pendingEdit) Object.assign(form.fields, pendingEdit);
+  let secondPrevented = false;
+  let duplicate;
+  if (overlappingSubmit) {
+    const secondEvent = { preventDefault: () => { secondPrevented = true; }, currentTarget: form };
+    if (overlappingSubmit === 'same render') duplicate = rendered.props.onSubmit(secondEvent);
+    else {
+      hook = 0;
+      duplicate = component({}).props.onSubmit(secondEvent);
+    }
+  }
   await pending;
+  await duplicate;
   if (editAfterReceipt) {
     hook = 0;
     const receipt = component({});
@@ -171,7 +184,7 @@ async function submit({ readFailure, cleanupFailure, fetchResponse, editAfterRec
     hook = 0;
     return component({}).props.onSubmit({ preventDefault, currentTarget: form });
   }
-  return { form, resubmit, rerender, sendingButton, focused, states, events, requests, resets, botResets, prevented, formProps: rendered.props };
+  return { form, resubmit, rerender, sendingButton, focused, states, events, requests, resets, botResets, prevented, secondPrevented, formProps: rendered.props };
 }
 
 for (const [field, value] of [['name', '   '], ['message', '\n \t\n']]) {
@@ -853,3 +866,26 @@ test('a correction rejected before the limit check does not cancel or restart an
     assert.equal(s.events.length, 1);
   }
 });
+
+for (const overlappingSubmit of ['same render', 'fresh render']) {
+  test('a second submit event during the first acknowledgement is ignored (' + overlappingSubmit + ')', async () => {
+    const s = await submit({ overlappingSubmit, pendingEdit: { phone: 'Changed while waiting' } });
+    assert.equal(s.prevented, true);
+    assert.equal(s.secondPrevented, true);
+    assert.equal(s.requests.length, 1);
+    assert.equal(s.events.length, 1);
+    assert.equal(s.botResets, 1);
+    assert.equal(s.states[0].at(-1), 'sent');
+    assert.match(s.states[1].at(-1), /Changes you made while sending were not sent/);
+    assert.equal(s.form.fields.phone, 'Changed while waiting');
+  });
+  test('a blocked overlapping event does not prevent another explicit attempt after an unconfirmed reply (' + overlappingSubmit + ')', async () => {
+    const s = await submit({ overlappingSubmit, networkError: true });
+    assert.equal(s.requests.length, 1);
+    assert.equal(s.events.length, 0);
+    assert.equal(s.botResets, 1);
+    assert.match(s.states[1].at(-1), /could not confirm/);
+    await s.resubmit();
+    assert.equal(s.requests.length, 2);
+  });
+}
