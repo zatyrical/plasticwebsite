@@ -163,7 +163,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       setStatus('error');
       // A gateway failure may follow delivery. Don't pass through arbitrary retry advice.
       const detail = typeof data?.error === 'string' && Object.keys(data).length === 1
-        ? data.error.trim() : '';
+        ? data.error : '';
       // These replies precede the limit check, so a previous wait may still apply.
       const keepWait = (message: string, checkFirst = reminder) => {
         if (!waitAdvice) return message;
@@ -171,14 +171,17 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
         setWaitAdvice(checkFirst ? `${checkFirst} ${interval}` : interval);
         return `${message} ${interval}`;
       };
-      if (waitAdvice && detail === data?.error && ((response.status === 400 && (detail === 'Please provide a valid email address.' ||
+      if (
+        (response.status === 403 && detail === 'Please submit your enquiry from the clinic website.') ||
+        ((response.status === 400 || response.status === 413) && detail === 'Invalid enquiry format or size.') ||
+        (response.status === 400 && (detail === 'Please provide a valid email address.' ||
           detail === 'Please provide your name, email and enquiry message.')) ||
-        (response.status === 422 && detail === 'This message contains a promotional link that cannot be submitted. Please remove it or contact the clinic using the contact details below.'))) {
+        (response.status === 422 && detail === 'This message contains a promotional link that cannot be submitted. Please remove it or contact the clinic using the contact details below.')) {
         setMessage(keepWait(reminder ? `${detail} ${reminder}` : detail));
         return;
       }
       // Both exact service-unavailable replies occur before this attempt reaches the mail provider.
-      if (response.status === 503 && detail === data?.error && (
+      if (response.status === 503 && (
         detail === 'The enquiry form is not configured yet. Please try again later.' ||
         detail === 'The security check is temporarily unavailable. Please contact the clinic directly.'
       )) {
@@ -187,14 +190,14 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
         return;
       }
       // The earlier attempt may still be pending. This one did not forward any corrections.
-      if (response.status === 409 && detail === data?.error &&
+      if (response.status === 409 &&
           detail === 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.') {
         setCheckEarlier(true);
         setMessage(keepWait('A similar enquiry was submitted recently. This attempt was not sent. Your details are still here. Please contact the clinic to check whether the earlier enquiry arrived or to update your details.',
           'Please contact the clinic to check whether your earlier enquiry arrived before submitting again.'));
         return;
       }
-      if (response.status === 429 && detail === data?.error &&
+      if (response.status === 429 &&
           detail === 'Too many enquiries were submitted recently. Please wait 15 minutes or contact the clinic directly.') {
         setWaitAdvice(reminder ? `${reminder} If you need to submit again, wait at least 15 minutes from your last submission attempt.` :
           'Wait at least 15 minutes from your last submission attempt before trying again, or contact the clinic directly.');
@@ -202,16 +205,21 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
           setMessage(`Too many recent enquiries. This attempt was not sent. Your details are still here. ${reminder} If you need to submit again, wait at least 15 minutes.`);
           return;
         }
+        setMessage(detail);
+        return;
       }
-      const validationError = [400, 403, 413, 422, 429].includes(response.status);
+      // Only relay recognised clinic replies. A status code alone is not a receipt.
+      const checkRequired = response.status === 422 && (
+        detail === 'Please complete the security check before submitting your enquiry.' ||
+        detail === 'The security check expired or was unsuccessful. Please complete a fresh check and submit again.'
+      );
       const knownReceipt =
         (response.status === 502 && detail === 'We could not confirm that your enquiry was sent. Please contact the clinic before submitting again.') ||
         (response.status === 503 && detail === 'The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.');
-      const notice = detail && detail.length <= 400 && (validationError || knownReceipt) ? detail : '';
+      const notice = (checkRequired || knownReceipt) ? detail : '';
       // A failed check precedes the submission limit check. It cannot lift or restart a previous wait.
-      if (waitAdvice && detail === data?.error && (
-        (response.status === 422 && (detail === 'Please complete the security check before submitting your enquiry.' ||
-          detail === 'The security check expired or was unsuccessful. Please complete a fresh check and submit again.')) ||
+      if (waitAdvice && (
+        checkRequired ||
         (response.status === 503 && knownReceipt)
       )) {
         const advice = 'Wait until 15 minutes have passed since the earlier wait notice before completing a fresh security check. ' +

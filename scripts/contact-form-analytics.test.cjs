@@ -370,6 +370,9 @@ test('unreadable failure keeps edits and cautions before another submission', as
 
 test('ambiguous failures never invite a duplicate submission even with a short error', async () => {
   for (const [responseStatus, errorMessage, extraFields] of [
+    [400, ' Please provide a valid email address. '],
+    [400, 'Please submit again.'], [403, 'Retry now.'], [413, 'Enquiry received.'],
+    [422, 'Please send again.'], [429, 'Submit now.'], [422, 'Please provide a valid email address.'],
     [500, 'Retry now.'], [502, 'Please send again.'], [503, 'Service unavailable. Please retry.'],
     [409, 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.', { accepted: true }],
     [409, 'Try again.'], [422, 'Please submit again.', { accepted: true }], [400, 'Retry.', { ok: true }]
@@ -806,6 +809,9 @@ test('a correction rejected before the limit check does not cancel or restart an
   for (const earlier of [false, true]) {
     const corrections = [
       [400, 'Please provide a valid email address.', /valid email/],
+      [400, 'Invalid enquiry format or size.', /format or size/],
+      [403, 'Please submit your enquiry from the clinic website.', /clinic website/],
+      [413, 'Invalid enquiry format or size.', /format or size/],
       [422, 'This message contains a promotional link that cannot be submitted. Please remove it or contact the clinic using the contact details below.', /promotional link/],
       [503, 'The enquiry form is not configured yet. Please try again later.', /form is unavailable/],
       [409, 'A matching enquiry was submitted recently. Please contact the clinic before sending it again.', /similar enquiry/],
