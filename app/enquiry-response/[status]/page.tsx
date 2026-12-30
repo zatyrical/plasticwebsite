@@ -48,7 +48,10 @@ export default async function EnquiryResponsePage({ params }: ReceiptProps) {
               <p>For a new non-urgent enquiry, you can <a href="https://www.astridplasticsurgery.com/contact-us/" target="_blank" rel="noreferrer">use Astrid Plastic Surgery’s contact form</a>.</p>
             </div>
           ) : (
-            <p>For non-urgent enquiries, <a href="tel:+6569700730">call the clinic on +65 6970 0730</a> or <a href="https://wa.me/6587649219" target="_blank" rel="noreferrer">message Astrid on WhatsApp</a> to check whether your enquiry arrived.</p>
+            <div>
+              <p>For non-urgent enquiries, <a href="tel:+6569700730">call the clinic on +65 6970 0730</a> or <a href="https://wa.me/6587649219" target="_blank" rel="noreferrer">message Astrid on WhatsApp</a> to check whether your enquiry arrived.</p>
+              <p>If you sent the same message again with a different phone number, the clinic may still have the original number. Please confirm the correct contact details with the team.</p>
+            </div>
           )}
           <p><Link href="/#contact">Return to the contact section</Link></p>
         </div>

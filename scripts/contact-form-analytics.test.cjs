@@ -219,6 +219,8 @@ test('unconfirmed receipt cautions before resubmission; unknown route cannot cla
   const receipt = receiptModule();
   const text = visibleText(await receipt.default({ params: Promise.resolve({ status: 'unconfirmed' }) }));
   assert.match(text, /contact the clinic before submitting again/);
+  assert.match(text, /check whether your enquiry arrived/);
+  assert.match(text, /If you (?:sent|submitted) the same message again.*clinic.*correct contact details/);
   assert.doesNotMatch(text, /accepted by the enquiry service|Thank you for your enquiry/);
   await assert.rejects(receipt.default({ params: Promise.resolve({ status: 'unknown' }) }), /mock 404/);
 });
