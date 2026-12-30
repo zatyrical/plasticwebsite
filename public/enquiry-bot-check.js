@@ -71,7 +71,15 @@
         showIncomplete('The security check is taking longer than usual. You can wait or contact the clinic using the links below.', true);
       };
       record.submit = function (event) {
-        if (record.id !== undefined && window.turnstile && window.turnstile.getResponse(record.id)) {
+        var checked = false;
+        var responseReadFailed = false;
+        try {
+          checked = record.id !== undefined && window.turnstile && !!window.turnstile.getResponse(record.id);
+        } catch (_) {
+          // A provider exception must never skip cancellation of an unconfirmed submission.
+          responseReadFailed = true;
+        }
+        if (checked) {
           // A new explicit attempt supersedes the blocked notice, not the form's delivery status.
           if (blockedAttempt) show('Security check complete.');
           blockedAttempt = false;
@@ -80,6 +88,10 @@
         event.preventDefault();
         event.stopImmediatePropagation();
         blockedAttempt = true;
+        if (responseReadFailed) {
+          showIncomplete('The security check could not be confirmed. Please contact the clinic using the links below.', true);
+          return;
+        }
         if (unavailableNotice) {
           showIncomplete(unavailableNotice, true);
           return;

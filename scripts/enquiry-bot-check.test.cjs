@@ -15,10 +15,11 @@ function setup({ available = true } = {}) {
   const node = { dataset: { sitekey: 'mock-public-key' }, closest: () => form,
     querySelector: selector => selector === '[data-bot-status]' ? status : widget };
   let token = '';
+  let responseReadFailed = false;
   let options;
   const turnstile = {
     render: (container, config) => { assert.equal(container, widget); options = config; calls.push('render'); return 'widget-1'; },
-    getResponse: () => token,
+    getResponse: () => { if (responseReadFailed) throw new Error('mock widget response unavailable'); return token; },
     reset: id => { assert.equal(id, 'widget-1'); token = ''; calls.push('reset'); },
     remove: id => { assert.equal(id, 'widget-1'); calls.push('remove'); }
   };
@@ -44,6 +45,7 @@ function setup({ available = true } = {}) {
       }
     },
     finishLoading() { window.turnstile = turnstile; scripts[0].onload(); },
+    setResponseReadFailure(value) { responseReadFailed = value; },
     complete() { token = 'mock-token'; options.callback(token); },
     expire() { token = ''; options['expired-callback'](); },
     error() { token = ''; options['error-callback'](); },
@@ -333,3 +335,22 @@ test('clinic help stays available from script load until the check completes, in
     assert.deepEqual(s.calls, ['render', 'reset']);
   }
 });
+
+for (const completed of [false, true]) {
+  test('a widget response-read exception blocks submission and keeps contact guidance (prior completed check: ' + completed + ')', async () => {
+    const s = setup();
+    await flush();
+    if (completed) s.complete();
+    s.setResponseReadFailure(true);
+    assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+    assert.match(s.status.textContent, /This attempt was not sent.*contact the clinic/);
+    assert.doesNotMatch(s.status.textContent, /received|mock widget/);
+    s.setResponseReadFailure(false);
+    s.complete();
+    assert.match(s.status.textContent, /blocked attempt was not sent/);
+    assert.deepEqual(s.submit(), { blocked: false, stopped: false });
+    assert.equal(s.status.textContent, 'Security check complete.');
+    s.formListeners['enquiry-bot-reset'].fn();
+    assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+  });
+}
