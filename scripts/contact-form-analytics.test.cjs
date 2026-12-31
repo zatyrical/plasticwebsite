@@ -59,7 +59,7 @@ test('analytics exception is contained', () => {
   assert.doesNotThrow(() => tracker({ location, gtag: () => { throw new Error('mock analytics unavailable'); } })(true, { accepted: true }));
 });
 
-async function submit({ overlappingSubmit, readFailure, cleanupFailure, fetchResponse, editAfterReceipt, initialFields, slowPhase, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
+async function submit({ overlappingSubmit, readFailure, cleanupFailure, fetchResponse, editAfterReceipt, initialFields, slowPhase, navigateDuringReceipt, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
   const states = [[], [], [], [], [], [], []];
   const events = [];
   const requests = [];
@@ -78,7 +78,7 @@ async function submit({ overlappingSubmit, readFailure, cleanupFailure, fetchRes
   const browser = {
     setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
-    location, gtag: (...args) => { if (analyticsThrows) throw new Error('mock analytics unavailable'); events.push(args); } };
+    location: { ...location }, gtag: (...args) => { if (analyticsThrows) throw new Error('mock analytics unavailable'); events.push(args); } };
   const analytics = loadModule('app/contactAnalytics.ts', { window: browser });
   const effects = [];
   const inFlightRef = { current: false };
@@ -149,6 +149,10 @@ async function submit({ overlappingSubmit, readFailure, cleanupFailure, fetchRes
   }
   let prevented = false;
   const pending = rendered.props.onSubmit({ preventDefault: () => { prevented = true; }, currentTarget: form });
+  if (navigateDuringReceipt) {
+    browser.location.pathname = navigateDuringReceipt;
+    browser.location.href = browser.location.origin + navigateDuringReceipt + '?private=example#note';
+  }
   const sendingButton = rerender().find(node => node?.type === 'button').props;
   if (pendingEdit) Object.assign(form.fields, pendingEdit);
   let secondPrevented = false;
@@ -217,6 +221,24 @@ test('hydrated source keeps the procedure path without passing query or fragment
   const expected = location.origin + location.pathname;
   assert.equal(source.props.value, expected);
   assert.equal(JSON.parse(requests[0].options.body).pageUrl, expected);
+});
+
+test('an accepted enquiry keeps the submitting page after client-side navigation while waiting', async () => {
+  const result = await submit({ hydrate: true, navigateDuringReceipt: '/breast-augmentation-singapore' });
+  const source = location.origin + location.pathname;
+  assert.equal(result.requests.length, 1);
+  assert.equal(JSON.parse(result.requests[0].options.body).pageUrl, source);
+  assert.equal(result.events.length, 1);
+  assert.equal(result.events[0][2].page_location, source);
+  assert.equal(result.states[0].at(-1), 'sent');
+});
+
+test('navigation during a non-accepted receipt does not emit a lead', async () => {
+  for (const outcome of [{ accepted: false }, { responseOk: false }, { networkError: true }]) {
+    const result = await submit({ hydrate: true, navigateDuringReceipt: '/breast-augmentation-singapore', ...outcome });
+    assert.equal(result.requests.length, 1);
+    assert.equal(result.events.length, 0);
+  }
 });
 
 function findInput(node, name) {

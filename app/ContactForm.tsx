@@ -89,6 +89,8 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       }
     }
 
+    // Keep the enquiry's source even if a client-side route changes before the receipt arrives.
+    const submissionPage = `${window.location.origin}${window.location.pathname}`;
     sendingRef.current = true;
     setBlankField(null);
     setWaitAdvice('');
@@ -159,7 +161,7 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
         } else {
           setMessage('Thank you. Your enquiry has been received. This is not an appointment confirmation. The clinic team will respond through the contact details provided.');
         }
-        trackAcceptedEnquiry(response.ok, data);
+        trackAcceptedEnquiry(response.ok, data, submissionPage);
         return;
       }
 

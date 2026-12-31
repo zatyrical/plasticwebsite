@@ -4,7 +4,7 @@ declare global {
   }
 }
 
-export function trackAcceptedEnquiry(responseOk: boolean, data: { accepted?: unknown } | null) {
+export function trackAcceptedEnquiry(responseOk: boolean, data: { accepted?: unknown } | null, submissionPage?: string) {
   if (!responseOk || data?.accepted !== true || typeof window === 'undefined') return;
 
   try {
@@ -13,7 +13,7 @@ export function trackAcceptedEnquiry(responseOk: boolean, data: { accepted?: unk
     window.gtag('event', 'generate_lead', {
       event_category: 'enquiry',
       method: 'drjeremysun_contact_form',
-      page_location: `${window.location.origin}${window.location.pathname}`
+      page_location: submissionPage ?? `${window.location.origin}${window.location.pathname}`
     });
   } catch {
     // Optional measurement must never change an accepted enquiry's receipt.
