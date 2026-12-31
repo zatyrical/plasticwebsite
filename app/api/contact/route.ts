@@ -79,6 +79,21 @@ function clean(value: unknown, maxLength = MAX_FIELD_LENGTH) {
   return String(value || '').trim().slice(0, maxLength);
 }
 
+// Keep only a recognised clinic page, including for older clients that send a full URL.
+// This field is reported context, not proof of origin, and never controls delivery.
+function reportedPage(value: unknown) {
+  if (typeof value !== 'string' || !/^https:\/\//i.test(value.trim())) return '';
+
+  try {
+    const url = new URL(value.trim());
+    if (!ALLOWED_ORIGINS.has(url.origin) || url.username || url.password) return '';
+    const page = url.origin + url.pathname;
+    return page.length <= 300 ? page : '';
+  } catch {
+    return '';
+  }
+}
+
 function escapeHtml(value: string) {
   return value
     .replaceAll('&', '&amp;')
@@ -188,7 +203,7 @@ export async function POST(request: NextRequest) {
   const enquiryType = clean(payload.enquiryType, 120) || 'Website enquiry';
   // Native form encodings use CRLF; textarea maxlength counts each newline once.
   const message = clean(String(payload.message || '').replace(/\r\n?/g, '\n'), MAX_MESSAGE_LENGTH);
-  const pageUrl = clean(payload.pageUrl, 300);
+  const pageUrl = reportedPage(payload.pageUrl);
   const redirectSuccess = safeRedirect(payload.redirectSuccess);
   const redirectError = safeRedirect(payload.redirectError);
 
@@ -197,16 +212,24 @@ export async function POST(request: NextRequest) {
     return jsonResponse(request, { error: messageText }, { status });
   }
 
+  function detailsError(messageText: string, status = 400) {
+    // A blank/invalid field or rejected link stops this attempt before delivery.
+    if (isBrowserFormPost && redirectError === 'https://www.drjeremysun.com/enquiry-response/unconfirmed') {
+      return NextResponse.redirect('https://www.drjeremysun.com/enquiry-response/details', { status: 303 });
+    }
+    return formError(messageText, status);
+  }
+
   if (!name || !email || !message) {
-    return formError('Please provide your name, email and enquiry message.', 400);
+    return detailsError('Please provide your name, email and enquiry message.');
   }
 
   if (!EMAIL_REGEX.test(email)) {
-    return formError('Please provide a valid email address.', 400);
+    return detailsError('Please provide a valid email address.');
   }
 
   if (hasPromotionalLink(message)) {
-    return formError('This message contains a promotional link that cannot be submitted. Please remove it or contact the clinic using the contact details below.', 422);
+    return detailsError('This message contains a promotional link that cannot be submitted. Please remove it or contact the clinic using the contact details below.', 422);
   }
 
   const apiKey = process.env.RESEND_API_KEY;
@@ -217,17 +240,29 @@ export async function POST(request: NextRequest) {
   const fromEmail = process.env.CONTACT_FROM_EMAIL || 'Dr Jeremy Sun Website <onboarding@resend.dev>';
 
   if (!apiKey || !toEmails.length) {
+    // This attempt stopped before verification or delivery. Keep other sites' return paths.
+    if (isBrowserFormPost && redirectError === 'https://www.drjeremysun.com/enquiry-response/unconfirmed') {
+      return NextResponse.redirect('https://www.drjeremysun.com/enquiry-response/unavailable', { status: 303 });
+    }
     return formError('The enquiry form is not configured yet. Please try again later.', 503);
+  }
+
+  // No mail request has started on these paths. Distinguish this attempt from uncertain delivery.
+  function checkError(messageText: string, status: 422 | 503) {
+    if (isBrowserFormPost && redirectError === 'https://www.drjeremysun.com/enquiry-response/unconfirmed') {
+      return NextResponse.redirect('https://www.drjeremysun.com/enquiry-response/check', { status: 303 });
+    }
+    return formError(messageText, status);
   }
 
   // Enable only after both sites have the matching public widget. Never trust a
   // browser-only check, Origin header or pageUrl as proof of a completed challenge.
   if (process.env.CONTACT_BOT_CHECK === 'turnstile') {
     const secret = process.env.TURNSTILE_SECRET_KEY;
-    if (!secret) return formError('The security check is temporarily unavailable. Please contact the clinic directly.', 503);
+    if (!secret) return checkError('The security check is temporarily unavailable. Please contact the clinic directly.', 503);
     const token = payload['cf-turnstile-response'];
     if (typeof token !== 'string' || !token.trim() || token.length > 2048) {
-      return formError('Please complete the security check before submitting your enquiry.', 422);
+      return checkError('Please complete the security check before submitting your enquiry.', 422);
     }
     try {
       const verification = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
@@ -241,15 +276,15 @@ export async function POST(request: NextRequest) {
       const hostnames = new Set([...ALLOWED_ORIGINS].map((allowed) => new URL(allowed).hostname));
       if (result?.success !== true || result.action !== 'clinic_enquiry' || !hostnames.has(result.hostname) ||
           (origin && new URL(origin).hostname !== result.hostname)) {
-        return formError('The security check expired or was unsuccessful. Please complete a fresh check and submit again.', 422);
+        return checkError('The security check expired or was unsuccessful. Please complete a fresh check and submit again.', 422);
       }
     } catch {
       // No retry, token/secret logging, fail-open mail delivery or accepted lead.
-      return formError('The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.', 503);
+      return checkError('The security check could not be verified. No enquiry was sent. Please try a fresh check or contact the clinic directly.', 503);
     }
   } else if (process.env.CONTACT_BOT_CHECK) {
     // A misspelled activation value must not silently switch protection off.
-    return formError('The security check is temporarily unavailable. Please contact the clinic directly.', 503);
+    return checkError('The security check is temporarily unavailable. Please contact the clinic directly.', 503);
   }
 
   // Vercel supplies this header itself; do not use a client-provided IP on other hosts.
@@ -261,6 +296,10 @@ export async function POST(request: NextRequest) {
     return formError('A matching enquiry was submitted recently. Please contact the clinic before sending it again.', 409);
   }
   if (abuse === 'limited') {
+    // Only the Dr Sun form has this receipt. Keep other sites' return paths intact.
+    if (isBrowserFormPost && redirectError === 'https://www.drjeremysun.com/enquiry-response/unconfirmed') {
+      return NextResponse.redirect('https://www.drjeremysun.com/enquiry-response/wait', { status: 303 });
+    }
     if (isBrowserFormPost && redirectError) return NextResponse.redirect(redirectError, { status: 303 });
     return jsonResponse(request, { error: 'Too many enquiries were submitted recently. Please wait 15 minutes or contact the clinic directly.' }, { status: 429, headers: { 'Retry-After': '900' } });
   }
@@ -275,11 +314,12 @@ export async function POST(request: NextRequest) {
     <p><strong>Email:</strong> ${escapeHtml(email)}</p>
     <p><strong>Phone:</strong> ${escapeHtml(phone || 'Not provided')}</p>
     <p><strong>Enquiry type:</strong> ${escapeHtml(enquiryType)}</p>
-    <p><strong>Page/source:</strong> ${escapeHtml(pageUrl || 'Not provided')}</p>
+    <p><strong>Form site (reported):</strong> ${escapeHtml(origin ? new URL(origin).hostname : 'Not provided')}</p>
+    <p><strong>Page (reported):</strong> ${escapeHtml(pageUrl || 'Not provided')}</p>
     <p><strong>Message:</strong></p>
     <p>${escapeHtml(message).replaceAll('\n', '<br />')}</p>
     <hr />
-    <p style="color:#667; font-size:12px;">Source: drjeremysun.com enquiry form. IP: ${escapeHtml(ip)}</p>
+    <p style="color:#667; font-size:12px;">IP: ${escapeHtml(ip)}</p>
   `;
 
   let resendResponse: Response;
@@ -307,6 +347,15 @@ export async function POST(request: NextRequest) {
   if (!resendResponse.ok) {
     // Error-body consumption can stall or expose provider details; status is enough here.
     console.error('Resend email failed', resendResponse.status);
+    return formError(UNCONFIRMED_ENQUIRY, 502);
+  }
+
+  // The send endpoint returns a message ID. A 2xx alone can be empty or unreadable.
+  // Reading the body shares the original fetch deadline; never log it or retry.
+  const receipt: unknown = await resendResponse.json().catch(() => null);
+  if (!receipt || typeof receipt !== 'object' || !('id' in receipt) ||
+      typeof receipt.id !== 'string' || !receipt.id.trim() || 'error' in receipt) {
+    console.error('Resend email acknowledgement unconfirmed');
     return formError(UNCONFIRMED_ENQUIRY, 502);
   }
 

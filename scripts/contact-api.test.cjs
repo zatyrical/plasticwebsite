@@ -6,6 +6,10 @@ const ts = require('typescript');
 
 const valid = { name: 'Synthetic test', email: 'example@invalid.test', message: 'Mock only', enquiryType: 'Website enquiry' };
 
+function acceptedEmail() {
+  return Response.json({ id: 'mock-id' });
+}
+
 test('multiline messages at the textarea limit retain their ending across JSON and native encodings', async () => {
   const message = 'First\n' + 'x'.repeat(1990) + '\nEND';
   assert.equal(message.length, 2000);
@@ -14,11 +18,62 @@ test('multiline messages at the textarea limit retain their ending across JSON a
     [message.replaceAll('\n', '\r\n'), { native: true }],
     [message, { multipart: true }]
   ]) {
-    const api = handler({ fetch: async () => ({ ok: true }) });
+    const api = handler({ fetch: async () => acceptedEmail() });
     const response = await api.post({ ...valid, message: payloadMessage }, format);
     assert.equal(response.status, 200);
     assert.equal(api.calls.length, 1);
     assert.ok(JSON.parse(api.calls[0][1].body).html.includes(`<p>${message.replaceAll('\n', '<br />')}</p>`));
+  }
+});
+
+test('clinic email distinguishes the reported form site from the submitted page', async () => {
+  for (const [origin, pageUrl, site] of [
+    ['https://lymphedasia.com', 'https://lymphedasia.com/contact/', 'lymphedasia.com'],
+    ['https://www.drjeremysun.com', '', 'www.drjeremysun.com'],
+    ['https://www.lymphedasia.com', 'https://drjeremysun.com/', 'www.lymphedasia.com'],
+    ['', 'https://lymphedasia.com/contact/', 'Not provided']
+  ]) {
+    for (const native of [false, true]) {
+      const api = handler({ fetch: async () => acceptedEmail() });
+      const result = await api.post({ ...valid, pageUrl }, { native, headers: { origin } });
+      assert.equal(result.status, 200);
+      assert.equal(api.calls.length, 1);
+      const { html } = JSON.parse(api.calls[0][1].body);
+      assert.ok(html.includes(`<strong>Form site (reported):</strong> ${site}</p>`));
+      assert.ok(html.includes(`<strong>Page (reported):</strong> ${pageUrl || 'Not provided'}</p>`));
+      assert.doesNotMatch(html, /Source: drjeremysun\.com enquiry form/);
+    }
+  }
+});
+
+test('clinic notification retains only a recognised reported page origin and path', async () => {
+  const cases = [
+    ['https://www.drjeremysun.com/breast-augmentation-singapore?synthetic=removed#removed', 'https://www.drjeremysun.com/breast-augmentation-singapore'],
+    ['https://lymphedasia.com/contact/?synthetic=' + 'x'.repeat(500), 'https://lymphedasia.com/contact/'],
+    ['https://www.lymphedasia.com/', 'https://www.lymphedasia.com/'],
+    ['https://drjeremysun.com/', 'https://drjeremysun.com/'],
+    ['https://other.invalid/contact/?synthetic=removed', 'Not provided'],
+    ['https://www.drjeremysun.com.other.invalid/contact', 'Not provided'],
+    ['https://other.invalid@www.drjeremysun.com/contact', 'Not provided'],
+    ['http://www.drjeremysun.com/contact', 'Not provided'],
+    ['https://www.drjeremysun.com:1234/contact', 'Not provided'],
+    ['not a URL', 'Not provided'],
+    ['https://www.drjeremysun.com/' + 'x'.repeat(300), 'Not provided']
+  ];
+  for (const [pageUrl, expected] of cases) {
+    for (const format of [{}, { native: true }, { multipart: true }]) {
+      const api = handler({ fetch: async () => acceptedEmail() });
+      const result = await api.post({ ...valid, pageUrl }, format);
+      assert.equal(result.status, 200);
+      assert.equal(result.body.accepted, true);
+      assert.equal(api.calls.length, 1);
+      const { html, reply_to } = JSON.parse(api.calls[0][1].body);
+      assert.equal(reply_to, valid.email);
+      assert.ok(html.includes(`<strong>Page (reported):</strong> ${expected}</p>`));
+      assert.ok(html.includes('<strong>Form site (reported):</strong> www.drjeremysun.com</p>'));
+      assert.ok(html.includes('<p>Mock only</p>'));
+      assert.doesNotMatch(html, /synthetic=|#removed/);
+    }
   }
 });
 
@@ -65,12 +120,67 @@ test('actual API accepts a successful provider response once with a 15-second ab
     assert.ok(options.signal instanceof AbortSignal);
     assert.equal(options.signal.aborted, false);
     assert.equal(JSON.parse(options.body).reply_to, valid.email);
-    return { ok: true };
+    return acceptedEmail();
   } });
   const response = await api.post();
   assert.equal(response.status, 200);
   assert.equal(response.body.accepted, true);
   assert.deepEqual(api.deadlines, [15000]);
+  assert.equal(api.calls.length, 1);
+});
+
+test('incomplete or contradictory provider success never confirms an enquiry on either site', async () => {
+  const receipts = [
+    () => new Response(null, { status: 204 }),
+    () => new Response('<html>mock private content</html>'),
+    () => Response.json(null),
+    () => Response.json({}),
+    () => Response.json({ id: '  ' }),
+    () => Response.json({ id: 1 }),
+    () => Response.json({ id: 'mock-id', error: 'mock private detail' })
+  ];
+  for (const origin of ['https://www.drjeremysun.com', 'https://lymphedasia.com']) {
+    const suffix = origin.includes('lymphedasia') ? '/' : '';
+    const payload = {
+      ...valid,
+      redirectSuccess: origin + '/enquiry-response/received' + suffix,
+      redirectError: origin + '/enquiry-response/unconfirmed' + suffix
+    };
+    for (const receipt of receipts) {
+      for (const native of [false, true]) {
+        const api = handler({ fetch: async () => receipt() });
+        const response = await api.post(payload, { native, headers: { origin } });
+        if (native) {
+          assert.equal(response.status, 303);
+          assert.equal(response.location, payload.redirectError);
+        } else {
+          assert.equal(response.status, 502);
+          assert.equal(response.body.accepted, undefined);
+          assert.match(response.body.error, /could not confirm.*contact the clinic before submitting again/i);
+        }
+        assert.equal(api.calls.length, 1);
+        assert.doesNotMatch(JSON.stringify([api.logs, response]), /mock private|mock-id/);
+      }
+    }
+  }
+});
+
+test('an aborted provider body after successful headers keeps the original deadline and no retry', async () => {
+  const controller = new AbortController();
+  const api = handler({ signalFactory: () => controller.signal, fetch: async (url, { signal }) => ({
+    ok: true,
+    json: async () => {
+      assert.equal(signal, controller.signal);
+      controller.abort(new Error('mock private timeout'));
+      signal.throwIfAborted();
+    }
+  }) });
+  const result = await api.post();
+  assert.equal(controller.signal.aborted, true);
+  assert.deepEqual(api.deadlines, [15000]);
+  assert.equal(result.status, 502);
+  assert.equal(result.body.accepted, undefined);
+  assert.doesNotMatch(JSON.stringify(api.logs), /mock private/);
   assert.equal(api.calls.length, 1);
 });
 
@@ -128,7 +238,7 @@ test('invalid, malformed, unconfigured and honeypot requests never contact provi
 
 test('native-form success and error retain allowlisted 303 redirects', async () => {
   const payload = { ...valid, redirectSuccess: 'https://lymphedasia.com/contact-us/?sent=1', redirectError: 'https://lymphedasia.com/contact-us/?sent=0' };
-  const success = handler({ fetch: async () => ({ ok: true }) });
+  const success = handler({ fetch: async () => acceptedEmail() });
   const failure = handler({ fetch: async () => { throw new Error('mock network error'); } });
   assert.equal((await success.post(payload, { native: true })).location, payload.redirectSuccess);
   const response = await failure.post(payload, { native: true });
@@ -142,7 +252,7 @@ test('native-form success and error retain allowlisted 303 redirects', async () 
 test('Dr Sun native POST redirects contain only a fixed outcome, never enquiry fields', async () => {
   const payload = { ...valid, redirectSuccess: 'https://www.drjeremysun.com/enquiry-response/received', redirectError: 'https://www.drjeremysun.com/enquiry-response/unconfirmed' };
   for (const accepted of [true, false]) {
-    const api = handler({ fetch: async () => ({ ok: accepted, status: accepted ? 200 : 503 }) });
+    const api = handler({ fetch: async () => accepted ? acceptedEmail() : new Response(null, { status: 503 }) });
     const response = await api.post(payload, { native: true });
     assert.equal(response.status, 303);
     assert.equal(response.location, accepted ? payload.redirectSuccess : payload.redirectError);
@@ -196,7 +306,7 @@ test('patient languages, overseas contacts and ordinary medical/referral links r
     'Research reference https://journal.invalid.test/cashman-review/'
   ];
   for (const message of messages) {
-    const api = handler({ fetch: async () => ({ ok: true }) });
+    const api = handler({ fetch: async () => acceptedEmail() });
     const result = await api.post({ ...valid, message, phone: '+81 90 1234 5678' }, { headers: { origin: 'https://lymphedasia.com' } });
     assert.equal(result.body.accepted, true);
     assert.equal(api.calls.length, 1);
@@ -213,13 +323,39 @@ test('concurrent duplicate enquiries are reserved before provider wait, includin
   assert.equal(second.status, 409);
   assert.equal(second.body.accepted, undefined);
   assert.equal(api.calls.length, 1);
-  release({ ok: true });
+  release(acceptedEmail());
   assert.equal((await first).body.accepted, true);
+});
+
+test('a native wait on the Dr Sun form gives a fixed notice, separate from duplicates and uncertain delivery', async () => {
+  const api = handler({ fetch: async () => acceptedEmail() });
+  const form = {
+    ...valid,
+    redirectSuccess: 'https://www.drjeremysun.com/enquiry-response/received',
+    redirectError: 'https://www.drjeremysun.com/enquiry-response/unconfirmed'
+  };
+  for (let i = 0; i < 3; i++) {
+    const receipt = await api.post({ ...form, message: 'Question ' + i }, { native: true });
+    assert.equal(receipt.location, form.redirectSuccess);
+  }
+  const duplicate = await api.post({ ...form, message: 'Question 0' }, { native: true });
+  assert.equal(duplicate.location, form.redirectError);
+  const wait = await api.post(form, { native: true });
+  assert.equal(wait.status, 303);
+  assert.equal(wait.location, 'https://www.drjeremysun.com/enquiry-response/wait');
+  for (const redirectError of ['https://lymphedasia.com/contact/?form-error=1', 'https://lymphedasia.com/?form-error=1#enquiry']) {
+    const wp = await api.post({ ...form, redirectError }, { native: true, headers: { origin: 'https://lymphedasia.com' } });
+    assert.equal(wp.location, redirectError);
+  }
+  const enhanced = await api.post(form);
+  assert.equal(enhanced.status, 429);
+  assert.equal(enhanced.headers['Retry-After'], '900');
+  assert.equal(api.calls.length, 3);
 });
 
 test('email repetition limit returns 429 and expires after 15 minutes; other patients remain independent', async () => {
   let now = 1000;
-  const api = handler({ now: () => now, fetch: async () => ({ ok: true }) });
+  const api = handler({ now: () => now, fetch: async () => acceptedEmail() });
   for (let i = 0; i < 3; i++) assert.equal((await api.post({ ...valid, message: 'Question ' + i })).body.accepted, true);
   const limited = await api.post({ ...valid, message: 'Another question' });
   assert.equal(limited.status, 429);
@@ -232,7 +368,7 @@ test('email repetition limit returns 429 and expires after 15 minutes; other pat
 });
 
 test('trusted Vercel IP limits distinct senders and ignores spoofable general forwarded headers', async () => {
-  const api = handler({ env: { RESEND_API_KEY: 'mock-only', CONTACT_TO_EMAIL: 'clinic@invalid.test', VERCEL: '1' }, fetch: async () => ({ ok: true }) });
+  const api = handler({ env: { RESEND_API_KEY: 'mock-only', CONTACT_TO_EMAIL: 'clinic@invalid.test', VERCEL: '1' }, fetch: async () => acceptedEmail() });
   for (let i = 0; i < 20; i++) {
     assert.equal((await api.post({ ...valid, email: 'patient' + i + '@invalid.test' }, { headers: { 'x-vercel-forwarded-for': '192.0.2.1', 'x-forwarded-for': '198.51.100.' + i } })).body.accepted, true);
   }
@@ -253,7 +389,7 @@ test('wrong origins, non-string fields, JSON scalars and oversized bodies cannot
 });
 
 test('multipart and no-JavaScript native forms retain normal success/error routes', async () => {
-  const api = handler({ fetch: async () => ({ ok: true }) });
+  const api = handler({ fetch: async () => acceptedEmail() });
   const response = await api.post(valid, { multipart: true });
   assert.equal(response.body.accepted, true);
   const native = { ...valid, message: 'https://nanmed.ru/read/advert/', redirectError: 'https://lymphedasia.com/contact-us/?sent=0' };
@@ -287,7 +423,7 @@ test('verification gates email for both sites and JSON/native/multipart includin
           return { ok: true, json: async () => ({ ...passed, hostname }) };
         }
         assert.equal(url, 'https://api.resend.com/emails');
-        return { ok: true };
+        return acceptedEmail();
       } });
       assert.equal((await api.post(challenged, { ...format, headers: { origin: 'https://' + hostname, ...format.headers } })).body.accepted, true);
       assert.deepEqual(api.deadlines, [8000, 15000]);
@@ -335,7 +471,7 @@ test('Siteverify rejects reuse before a different enquiry can reach email', asyn
       const success = !checked; checked = true;
       return { ok: true, json: async () => ({ ...passed, success }) };
     }
-    emails++; return { ok: true };
+    emails++; return acceptedEmail();
   } });
   assert.equal((await api.post(challenged)).body.accepted, true);
   assert.equal((await api.post({ ...challenged, message: 'Different mock enquiry' })).status, 422);
@@ -356,4 +492,110 @@ test('Siteverify deadline abort stops before provider and never retries', async 
   assert.equal((await api.post(challenged)).status, 503);
   assert.deepEqual(api.deadlines, [8000]);
   assert.equal(api.calls.length, 1);
+});
+
+test('native Dr Sun security check failures distinguish an unsent attempt from uncertain delivery', async () => {
+  const redirectError = 'https://www.drjeremysun.com/enquiry-response/unconfirmed';
+  for (const format of [{ native: true }, { multipart: true }]) {
+    for (const [payload, env, expectedChecks] of [
+      [valid, botEnv, 0],
+      [challenged, { ...botEnv, TURNSTILE_SECRET_KEY: '' }, 0],
+      [challenged, { ...botEnv, CONTACT_BOT_CHECK: 'typo' }, 0],
+      [challenged, botEnv, 1]
+    ]) {
+      const api = handler({ env, fetch: async () => Response.json({ success: false }) });
+      const response = await api.post({ ...payload, redirectError }, format);
+      assert.equal(response.status, 303);
+      assert.equal(response.location, 'https://www.drjeremysun.com/enquiry-response/check');
+      assert.equal(api.calls.length, expectedChecks);
+      for (const [url] of api.calls) assert.match(url, /siteverify$/);
+    }
+    const unavailable = handler({ env: botEnv, fetch: async () => { throw Error('mock timeout'); } });
+    const failed = await unavailable.post({ ...challenged, redirectError }, format);
+    assert.equal(failed.location, 'https://www.drjeremysun.com/enquiry-response/check');
+    assert.equal(unavailable.calls.length, 1);
+    assert.match(unavailable.calls[0][0], /siteverify$/);
+
+    const uncertain = handler({ env: botEnv, fetch: async url =>
+      url.endsWith('siteverify') ? Response.json(passed) : new Response(null, { status: 204 }) });
+    const pending = await uncertain.post({ ...challenged, redirectError }, format);
+    assert.equal(pending.location, redirectError);
+    assert.equal(uncertain.calls.length, 2);
+    const wp = 'https://lymphedasia.com/contact/?form-error=1';
+    assert.equal((await uncertain.post({ ...valid, redirectError: wp }, format)).location, wp);
+    assert.equal(uncertain.calls.length, 2);
+  }
+});
+
+test('native Dr Sun form distinguishes correctable contact details from uncertain delivery', async () => {
+  const api = handler();
+  const redirectError = 'https://www.drjeremysun.com/enquiry-response/unconfirmed';
+  const wpReturn = 'https://lymphedasia.com/enquiry-response/unconfirmed/';
+  for (const fields of [{ name: '   ' }, { message: ' \r\n ' }, { email: 'name@clinic' }]) {
+    const payload = { ...valid, ...fields, redirectError };
+    for (const format of [{ native: true }, { multipart: true }]) {
+      const response = await api.post(payload, format);
+      assert.equal(response.status, 303);
+      assert.equal(response.location, 'https://www.drjeremysun.com/enquiry-response/details');
+      const wp = await api.post({ ...payload, redirectError: wpReturn }, { ...format, headers: { origin: 'https://lymphedasia.com' } });
+      assert.equal(wp.location, wpReturn);
+    }
+    const json = await api.post(payload);
+    assert.equal(json.status, 400);
+    assert.equal(json.body.error, fields.email ? 'Please provide a valid email address.' : 'Please provide your name, email and enquiry message.');
+  }
+  assert.equal(api.calls.length, 0);
+});
+
+test('unconfigured native Dr Sun enquiries distinguish an unsent attempt from uncertain delivery', async () => {
+  const redirectError = 'https://www.drjeremysun.com/enquiry-response/unconfirmed';
+  const redirect = 'https://www.drjeremysun.com/enquiry-response/unavailable';
+  const failure = 'The enquiry form is not configured yet. Please try again later.';
+  for (const env of [{ RESEND_API_KEY: 'mock-only' }, { CONTACT_TO_EMAIL: 'clinic@invalid.test' }, {}]) {
+    const api = handler({ env, fetch: async () => { throw Error('must not call'); } });
+    for (const format of [{ native: true }, { multipart: true }]) {
+      const response = await api.post({ ...valid, redirectError }, format);
+      assert.equal(response.status, 303);
+      assert.equal(response.location, redirect);
+      for (const wpReturn of ['https://lymphedasia.com/contact/?form-error=1', 'https://lymphedasia.com/?form-error=1#enquiry']) {
+        const wp = await api.post({ ...valid, redirectError: wpReturn }, { ...format, headers: { origin: 'https://lymphedasia.com' } });
+        assert.equal(wp.status, 303);
+        assert.equal(wp.location, wpReturn);
+      }
+    }
+    const json = await api.post({ ...valid, redirectError });
+    assert.equal(json.status, 503);
+    assert.equal(json.body.error, failure);
+    assert.equal(json.body.accepted, undefined);
+    assert.equal(api.calls.length, 0);
+    assert.equal(api.logs.length, 0);
+  }
+  const uncertain = handler({ fetch: async () => { throw Error('mock provider timeout'); } });
+  const result = await uncertain.post({ ...valid, redirectError }, { native: true });
+  assert.equal(result.status, 303);
+  assert.equal(result.location, redirectError);
+  assert.equal(uncertain.calls.length, 1);
+});
+
+test('native Dr Sun blocked-link rejection uses the correction receipt without changing WP or JSON responses', async () => {
+  const api = handler({ fetch: async () => { throw new Error('must not send'); } });
+  const redirectError = 'https://www.drjeremysun.com/enquiry-response/unconfirmed';
+  const message = 'Mock link https://other.invalid.test/example-casino/';
+  const payload = { ...valid, message, redirectError };
+  for (const format of [{ native: true }, { multipart: true }]) {
+    const response = await api.post(payload, format);
+    assert.equal(response.status, 303);
+    assert.equal(response.location, 'https://www.drjeremysun.com/enquiry-response/details');
+    for (const wpReturn of ['https://lymphedasia.com/contact/?form-error=1', 'https://lymphedasia.com/?form-error=1#enquiry']) {
+      const wp = await api.post({ ...payload, redirectError: wpReturn }, { ...format, headers: { origin: 'https://lymphedasia.com' } });
+      assert.equal(wp.status, 303);
+      assert.equal(wp.location, wpReturn);
+    }
+  }
+  const json = await api.post(payload);
+  assert.equal(json.status, 422);
+  assert.equal(json.body.error, 'This message contains a promotional link that cannot be submitted. Please remove it or contact the clinic using the contact details below.');
+  assert.equal(json.body.accepted, undefined);
+  assert.equal(api.calls.length, 0);
+  assert.equal(api.logs.length, 0);
 });
