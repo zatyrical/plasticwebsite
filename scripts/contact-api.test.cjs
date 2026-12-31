@@ -576,3 +576,26 @@ test('unconfigured native Dr Sun enquiries distinguish an unsent attempt from un
   assert.equal(result.location, redirectError);
   assert.equal(uncertain.calls.length, 1);
 });
+
+test('native Dr Sun blocked-link rejection uses the correction receipt without changing WP or JSON responses', async () => {
+  const api = handler({ fetch: async () => { throw new Error('must not send'); } });
+  const redirectError = 'https://www.drjeremysun.com/enquiry-response/unconfirmed';
+  const message = 'Mock link https://other.invalid.test/example-casino/';
+  const payload = { ...valid, message, redirectError };
+  for (const format of [{ native: true }, { multipart: true }]) {
+    const response = await api.post(payload, format);
+    assert.equal(response.status, 303);
+    assert.equal(response.location, 'https://www.drjeremysun.com/enquiry-response/details');
+    for (const wpReturn of ['https://lymphedasia.com/contact/?form-error=1', 'https://lymphedasia.com/?form-error=1#enquiry']) {
+      const wp = await api.post({ ...payload, redirectError: wpReturn }, { ...format, headers: { origin: 'https://lymphedasia.com' } });
+      assert.equal(wp.status, 303);
+      assert.equal(wp.location, wpReturn);
+    }
+  }
+  const json = await api.post(payload);
+  assert.equal(json.status, 422);
+  assert.equal(json.body.error, 'This message contains a promotional link that cannot be submitted. Please remove it or contact the clinic using the contact details below.');
+  assert.equal(json.body.accepted, undefined);
+  assert.equal(api.calls.length, 0);
+  assert.equal(api.logs.length, 0);
+});

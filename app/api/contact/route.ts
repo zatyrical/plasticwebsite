@@ -212,12 +212,12 @@ export async function POST(request: NextRequest) {
     return jsonResponse(request, { error: messageText }, { status });
   }
 
-  function detailsError(messageText: string) {
-    // Required text can contain only spaces in a native POST. No delivery was attempted.
+  function detailsError(messageText: string, status = 400) {
+    // A blank/invalid field or rejected link stops this attempt before delivery.
     if (isBrowserFormPost && redirectError === 'https://www.drjeremysun.com/enquiry-response/unconfirmed') {
       return NextResponse.redirect('https://www.drjeremysun.com/enquiry-response/details', { status: 303 });
     }
-    return formError(messageText, 400);
+    return formError(messageText, status);
   }
 
   if (!name || !email || !message) {
@@ -229,7 +229,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (hasPromotionalLink(message)) {
-    return formError('This message contains a promotional link that cannot be submitted. Please remove it or contact the clinic using the contact details below.', 422);
+    return detailsError('This message contains a promotional link that cannot be submitted. Please remove it or contact the clinic using the contact details below.', 422);
   }
 
   const apiKey = process.env.RESEND_API_KEY;
