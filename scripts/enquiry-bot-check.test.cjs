@@ -16,11 +16,17 @@ function setup({ available = true } = {}) {
     querySelector: selector => selector === '[data-bot-status]' ? status : widget };
   let token = '';
   let responseReadFailed = false;
+  let resetFailed = false;
   let options;
   const turnstile = {
     render: (container, config) => { assert.equal(container, widget); options = config; calls.push('render'); return 'widget-1'; },
     getResponse: () => { if (responseReadFailed) throw new Error('mock widget response unavailable'); return token; },
-    reset: id => { assert.equal(id, 'widget-1'); token = ''; calls.push('reset'); },
+    reset: id => {
+      assert.equal(id, 'widget-1');
+      calls.push('reset');
+      if (resetFailed) throw new Error('mock widget reset unavailable');
+      token = '';
+    },
     remove: id => { assert.equal(id, 'widget-1'); calls.push('remove'); }
   };
   const window = available ? { turnstile } : {};
@@ -46,6 +52,11 @@ function setup({ available = true } = {}) {
     },
     finishLoading() { window.turnstile = turnstile; scripts[0].onload(); },
     setResponseReadFailure(value) { responseReadFailed = value; },
+    setResetFailure(value) { resetFailed = value; },
+    setProviderAvailable(value) {
+      if (value) window.turnstile = turnstile;
+      else delete window.turnstile;
+    },
     complete() { token = 'mock-token'; options.callback(token); },
     expire() { token = ''; options['expired-callback'](); },
     error() { token = ''; options['error-callback'](); },
@@ -352,5 +363,42 @@ for (const completed of [false, true]) {
     assert.equal(s.status.textContent, 'Security check complete.');
     s.formListeners['enquiry-bot-reset'].fn();
     assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+  });
+}
+
+for (const unavailable of ['throw', 'missing']) {
+  test('failed fresh-check reset blocks a stale token and preserves clinic guidance: ' + unavailable, async () => {
+    const s = setup();
+    await flush();
+    s.complete();
+    assert.deepEqual(s.submit(), { blocked: false, stopped: false });
+    // The previous request has settled. A reset failure leaves the old token in the mock widget.
+    if (unavailable === 'throw') s.setResetFailure(true);
+    else s.setProviderAvailable(false);
+    assert.doesNotThrow(() => s.formListeners['enquiry-bot-reset'].fn());
+    const reason = 'A fresh security check could not be started. Please contact the clinic using the links below.';
+    assert.equal(s.status.textContent, reason);
+    assert.doesNotMatch(s.status.textContent, /sent|received/i);
+    s.setProviderAvailable(true);
+    s.setResetFailure(false);
+    // Neither an old callback nor an apparently non-empty response may clear the failed reset.
+    s.complete();
+    assert.equal(s.status.textContent, reason);
+    assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+    assert.equal(s.status.textContent, 'This attempt was not sent. ' + reason);
+    s.options['timeout-callback']();
+    assert.equal(s.status.textContent, 'This attempt was not sent. ' + reason);
+    assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+    assert.deepEqual(s.calls, unavailable === 'throw' ? ['render', 'reset'] : ['render']);
+    // Mounting a fresh widget via ordinary navigation is a separate check.
+    s.expire();
+    const retired = s.options;
+    s.listeners['enquiry-bot-check:remove']({ detail: s.node });
+    s.listeners['enquiry-bot-check:mount']();
+    await flush();
+    retired.callback();
+    assert.deepEqual(s.submit(), { blocked: true, stopped: true });
+    s.complete();
+    assert.deepEqual(s.submit(), { blocked: false, stopped: false });
   });
 }

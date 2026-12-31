@@ -52,10 +52,12 @@
       var record = { form: form, id: undefined };
       var unavailableNotice = '';
       var blockedAttempt = false;
+      var resetFailed = false;
       // Loading the script does not mean the visitor can see or complete the check yet.
       var clinicHelp = ' If it does not load, contact the clinic using the links below.';
       var pendingCheck = 'Please complete the security check before submitting.' + clinicHelp;
       var loadError = 'The security check could not load. Please contact the clinic using the links below.';
+      var resetError = 'A fresh security check could not be started. Please contact the clinic using the links below.';
       function show(text, notice) {
         // A late callback from a removed widget must not overwrite a remounted form's notice.
         if (records.get(node) !== record) return;
@@ -64,6 +66,7 @@
       }
       // An asynchronous check update must not erase the result of a blocked submit.
       function showIncomplete(text, unavailable) {
+        if (resetFailed) { text = resetError; unavailable = true; }
         show((blockedAttempt ? 'This attempt was not sent. ' : '') + text, unavailable ? text : '');
       }
       function showLoadError() { showIncomplete(loadError, true); }
@@ -74,7 +77,7 @@
         var checked = false;
         var responseReadFailed = false;
         try {
-          checked = record.id !== undefined && window.turnstile && !!window.turnstile.getResponse(record.id);
+          checked = !resetFailed && record.id !== undefined && window.turnstile && !!window.turnstile.getResponse(record.id);
         } catch (_) {
           // A provider exception must never skip cancellation of an unconfirmed submission.
           responseReadFailed = true;
@@ -100,9 +103,17 @@
       };
       record.reset = function () {
         blockedAttempt = false;
-        if (record.id !== undefined && window.turnstile) {
-          show('Please complete a fresh security check before another submission.' + clinicHelp);
-          window.turnstile.reset(record.id);
+        if (resetFailed) { showIncomplete(resetError, true); return; }
+        if (record.id !== undefined) {
+          try {
+            if (!window.turnstile) throw new Error('Security check unavailable');
+            show('Please complete a fresh security check before another submission.' + clinicHelp);
+            window.turnstile.reset(record.id);
+          } catch (_) {
+            // A consumed token may remain visible after a failed reset; require a new widget.
+            resetFailed = true;
+            showIncomplete(resetError, true);
+          }
         }
       };
       records.set(node, record);
@@ -117,6 +128,7 @@
           action: 'clinic_enquiry',
           size: 'flexible',
           callback: function () {
+            if (resetFailed) return;
             // Completing a check never replays a submission stopped above.
             show(blockedAttempt
               ? 'Security check complete. The blocked attempt was not sent.'
