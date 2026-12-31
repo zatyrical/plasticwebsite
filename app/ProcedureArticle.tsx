@@ -411,6 +411,12 @@ export default function ProcedureArticlePage({ article }: Props) {
                 {(article.slug === 'ftm-top-surgery-singapore' || article.slug === 'gender-affirming-chest-reconstruction-singapore') && section.id === 'dr-sun-experience' ? (
                   <p>Conference speaker listing: <a href="https://apskorea.or.kr/program/daily.php">APS Korea 2026 scientific programme</a>.</p>
                 ) : null}
+                {article.slug === 'tummy-tuck-singapore' && section.id === 'cost-quotation' ? (
+                  <>
+                    <p><strong>Checking insurance and MediSave:</strong> <a href="https://www.moh.gov.sg/managing-expenses/schemes-and-subsidies/medishield-life/medishield-life-benefits/">MOH lists cosmetic surgery among MediShield Life exclusions</a>, and <a href="https://www.cpf.gov.sg/service/article/what-is-not-covered-under-the-medisave-scheme">CPF Board says MediSave generally excludes cosmetic and optional treatments</a>.</p>
+                    <p>Before committing to surgery, ask for an itemised estimate and check which parts of the proposed treatment, if any, may be claimable. Ask your insurer about policy exclusions, documents needed and <a href="https://www.moh.gov.sg/managing-expenses/schemes-and-subsidies/integrated-shield-plans/comparision-of-integrated-shield-plans/">whether pre-authorisation is available</a>. A medical indication does not by itself establish that a claim will be accepted.</p>
+                  </>
+                ) : null}
                 {section.image ? (
                   <figure className="article-material-figure">
                     <Image
