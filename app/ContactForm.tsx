@@ -1,6 +1,7 @@
 'use client';
 
 import { ChangeEvent, FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { trackAcceptedEnquiry } from './contactAnalytics';
 import EnquiryBotCheck from './EnquiryBotCheck';
 
@@ -20,7 +21,10 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
   const sendingRef = useRef(false);
   const [status, setStatus] = useState<Status>('idle');
   const [message, setMessage] = useState('');
-  const [pageUrl, setPageUrl] = useState('');
+  const pathname = usePathname();
+  // The initial HTML can report the canonical guide even before JavaScript runs.
+  const [pageOrigin, setPageOrigin] = useState('https://www.drjeremysun.com');
+  const pageUrl = pathname ? `${pageOrigin}${pathname}` : '';
   const [blankField, setBlankField] = useState<string | null>(null);
 
   // Correcting a local field does not resolve a previous delivery warning.
@@ -34,8 +38,8 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
   const localAdvice = waitAdvice || reminder;
 
   useEffect(() => {
-    // Identify the source page without copying query parameters or fragments into the clinic email.
-    setPageUrl(`${window.location.origin}${window.location.pathname}`);
+    // Preserve the actual host after hydration; the router supplies the pathname.
+    setPageOrigin(window.location.origin);
   }, []);
 
   function handleEdit({ target }: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) {
@@ -65,9 +69,12 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
     const form = event.currentTarget;
     let formData: FormData;
     let body: string;
+    let submissionPage: string;
     try {
       formData = new FormData(form);
-      body = JSON.stringify(Object.fromEntries(formData.entries()));
+      // Use one snapshot for the clinic and the accepted event, not a stale hidden field.
+      submissionPage = `${window.location.origin}${window.location.pathname}`;
+      body = JSON.stringify({ ...Object.fromEntries(formData.entries()), pageUrl: submissionPage });
     } catch {
       // No request has started. Keep any warning about a previous attempt.
       setBlankField(null);
@@ -89,8 +96,6 @@ export default function ContactForm({ defaultEnquiryType = 'Consultation enquiry
       }
     }
 
-    // Keep the enquiry's source even if a client-side route changes before the receipt arrives.
-    const submissionPage = `${window.location.origin}${window.location.pathname}`;
     sendingRef.current = true;
     setBlankField(null);
     setWaitAdvice('');

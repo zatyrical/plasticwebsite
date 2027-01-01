@@ -59,7 +59,7 @@ test('analytics exception is contained', () => {
   assert.doesNotThrow(() => tracker({ location, gtag: () => { throw new Error('mock analytics unavailable'); } })(true, { accepted: true }));
 });
 
-async function submit({ overlappingSubmit, readFailure, cleanupFailure, fetchResponse, editAfterReceipt, initialFields, slowPhase, navigateDuringReceipt, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
+async function submit({ overlappingSubmit, readFailure, cleanupFailure, fetchResponse, editAfterReceipt, initialFields, slowPhase, navigateDuringReceipt, navigateBeforeSubmit, routeUnavailable = false, hydrate = false, missingApi, pendingEdit, responseOk = true, responseStatus = responseOk ? 200 : 502, extraFields = {}, acknowledgementOk = true, accepted = true, invalidJson = false, missingAcknowledgement = false, networkError = false, analyticsThrows = false, errorMessage = 'Mock rejection' } = {}) {
   const states = [[], [], [], [], [], [], []];
   const events = [];
   const requests = [];
@@ -134,6 +134,7 @@ async function submit({ overlappingSubmit, readFailure, cleanupFailure, fetchRes
     ...missingGlobals
   }, (name) => {
     if (name === 'react') return fakeReact;
+    if (name === 'next/navigation') return { usePathname: () => routeUnavailable ? null : browser.location.pathname };
     if (name === 'react/jsx-runtime') return { jsx: element, jsxs: element };
     if (name === './contactAnalytics') return analytics;
     if (name === './EnquiryBotCheck') return { __esModule: true, default: 'mock-bot-check' };
@@ -146,6 +147,10 @@ async function submit({ overlappingSubmit, readFailure, cleanupFailure, fetchRes
     rendered = component({});
     const source = rendered.props.children.find(node => node?.props?.name === 'pageUrl');
     form.fields.pageUrl = source.props.value;
+  }
+  if (navigateBeforeSubmit) {
+    browser.location.pathname = navigateBeforeSubmit;
+    browser.location.href = browser.location.origin + navigateBeforeSubmit + '?private=example#note';
   }
   let prevented = false;
   const pending = rendered.props.onSubmit({ preventDefault: () => { prevented = true; }, currentTarget: form });
@@ -213,6 +218,25 @@ test('a padded name and multiline message are checked without rewriting them', a
   assert.equal(body.name, initialFields.name);
   assert.equal(body.message, initialFields.message);
   assert.equal(result.states[0].at(-1), 'sent');
+});
+
+test('initial HTML source supplies canonical guide context for native fallback', async () => {
+  const result = await submit({ missingApi: 'fetch' });
+  const source = result.formProps.children.find(node => node?.props?.name === 'pageUrl');
+  assert.equal(source.props.value, location.origin + location.pathname);
+  assert.equal(result.prevented, false);
+  assert.equal(result.requests.length, 0);
+  const unavailable = await submit({ missingApi: 'fetch', routeUnavailable: true });
+  assert.equal(unavailable.formProps.children.find(node => node?.props?.name === 'pageUrl').props.value, '');
+});
+
+test('enhanced enquiry captures the current page even if the hidden field is stale', async () => {
+  const path = '/breast-augmentation-singapore';
+  const result = await submit({ hydrate: true, navigateBeforeSubmit: path });
+  const expected = location.origin + path;
+  assert.equal(result.requests.length, 1);
+  assert.equal(JSON.parse(result.requests[0].options.body).pageUrl, expected);
+  assert.equal(result.events[0][2].page_location, expected);
 });
 
 test('hydrated source keeps the procedure path without passing query or fragment to the clinic', async () => {
